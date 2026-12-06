@@ -43,7 +43,8 @@ function Brief($p, $slug) {   # a lint-clean brief from qm-brief, placeholders f
     $null = Br @('new', $slug, '-Project', $p); $f = "$p\.firstmate\briefs\$slug.md"
     W $f ((Rt $f) -replace '(?m)^<the captain.s ask[^\r\n]*', 'Build the thing.' -replace '(?m)^<exactly what[^\r\n]*', 'Do X only.' -replace '(?m)^<concrete checks[^\r\n]*', '- file exists'); $f
 }
-function Advice($f) { $m = [regex]::Match((Rt $f), "(?ms)^## Assistant's advice\r?\n(.*?)^## "); $m.Groups[1].Value }
+function Nl($t) { $t -replace "`r`n", "`n" }   # compare content independent of line endings; EOL itself is asserted separately
+function Advice($f) { $m = [regex]::Match((Rt $f), "(?ms)^## Assistant's advice\r?\n(.*?)^## "); Nl $m.Groups[1].Value }
 
 # --- start
 Reset; $p = Proj; $null = Br @('new', 'raw', '-Project', $p)
@@ -93,50 +94,57 @@ Free text after a blank line is not advice.
 ## First mate
 old note
 '@
+$rev = $rev -replace "`r`n", "`n"   # here-string fixtures follow the checkout's line endings (autocrlf); pin to LF, FoldProj makes the CRLF variant
 function FoldProj($rv, $eol) {
     $p = Proj; $b = Brief $p 'f'
-    if ($eol -eq 'crlf') { W $b ((Rt $b) -replace "`n", "`r`n") }
+    if ($eol -eq 'crlf') { W $b ((Rt $b) -replace "`n", "`r`n"); $rv = $rv -replace "`r?`n", "`r`n" }
     W "$p\.firstmate\reviews\f.md" $rv; $p
 }
-$p = FoldProj $rev 'lf'
+foreach ($eol in 'lf', 'crlf') {
+Write-Host "--- fold with $eol files"
+$p = FoldProj $rev $eol
 $r = Qr @('fold', 'f', '-Agree', '1,3', '-Project', $p)
 $adv = Advice "$p\.firstmate\briefs\f.md"
 $exp = "Agreed by the first mate; these override the Spec where they differ. Accepted 1,3.`n1. First point with ``backticks``, `$HOME and a | pipe.`n   Second line of item one: `"quoted`" text.`n3. Item three, one line.`n"
 Check 'fold 1,3: exactly items 1 and 3, verbatim, 2-line item whole' ($r -eq 'folded 2 of 4 points; lint ok' -and $rc -eq 0 -and $adv -eq $exp) "[$r] rc=$rc adv=[$adv]"
-$rt = Rt "$p\.firstmate\reviews\f.md"
+$rt = Nl (Rt "$p\.firstmate\reviews\f.md")
+$bt0 = Rt "$p\.firstmate\briefs\f.md"; $rt0 = Rt "$p\.firstmate\reviews\f.md"
+if ($eol -eq 'crlf') { Check 'CRLF files stay CRLF (brief and review, no bare LF)' (([regex]::Matches($bt0, "(?<!`r)`n")).Count -eq 0 -and ([regex]::Matches($rt0, "(?<!`r)`n")).Count -eq 0 -and $rt0.EndsWith("## First mate`r`nAccepted 1,3.`r`n")) $rt0 }
+else { Check 'LF files stay LF (no CR anywhere)' ($bt0 -notmatch "`r" -and $rt0 -notmatch "`r") 'cr' }
 Check 'fold appends First mate note to the review' ($rt.EndsWith("`n## First mate`nAccepted 1,3.`n") -and $rt.Contains("## First mate`nold note")) $rt
 $r = Qr @('fold', 'f', '-Agree', 'all', '-Project', $p); Check 'second fold refused (already folded)' ($rc -eq 1 -and $r -like 'refused:*already folded*') "[$r] rc=$rc"
-Check 'refused fold changed nothing' ((Advice "$p\.firstmate\briefs\f.md") -eq $exp -and (Rt "$p\.firstmate\reviews\f.md") -eq $rt) 'changed'
+Check 'refused fold changed nothing' ((Advice "$p\.firstmate\briefs\f.md") -eq $exp -and (Nl (Rt "$p\.firstmate\reviews\f.md")) -eq $rt) 'changed'
 
-$p = FoldProj $rev 'lf'
+$p = FoldProj $rev $eol
 $r = Qr @('fold', 'f', '-Agree', 'all', '-Note', '4: kept as is', '-Project', $p); $adv = Advice "$p\.firstmate\briefs\f.md"
 Check 'fold all: 4 items, -Note on the Agreed line' ($r -eq 'folded 4 of 4 points; lint ok' -and $adv.StartsWith("Agreed by the first mate; these override the Spec where they differ. All 4 accepted; 4: kept as is.`n1. First") -and $adv.Contains("2. Item two, one line.`n   3.2 risk-gate continuation stays inside item two`n3. Item three") -and $adv -notmatch 'Free text|old note') "[$r] [$adv]"
-Check 'review note for all + Note' ((Rt "$p\.firstmate\reviews\f.md").EndsWith("## First mate`nAll accepted. 4: kept as is`n")) (Rt "$p\.firstmate\reviews\f.md")
+Check 'review note for all + Note' ((Nl (Rt "$p\.firstmate\reviews\f.md")).EndsWith("## First mate`nAll accepted. 4: kept as is`n")) (Rt "$p\.firstmate\reviews\f.md")
 
-$p = FoldProj $rev 'lf'
+$p = FoldProj $rev $eol
 $r = Qr @('fold', 'f', '-Agree', '1-2,4', '-Project', $p); $adv = Advice "$p\.firstmate\briefs\f.md"
 Check 'fold ranges 1-2,4' ($r -eq 'folded 3 of 4 points; lint ok' -and $adv.Contains('Accepted 1,2,4.') -and $adv -match '(?m)^4\. Item four\.$' -and $adv -notmatch 'Item three') "[$r] [$adv]"
 
-$p = FoldProj $rev 'lf'
+$p = FoldProj $rev $eol
 $r = Qr @('fold', 'f', '-Agree', 'none', '-Project', $p); $adv = Advice "$p\.firstmate\briefs\f.md"
 $l = Lint $p 'f' $true
 Check 'fold none: the no-parentheses line, lint -Final passes' ($r -eq 'folded 0 of 4 points; lint ok' -and $adv.Contains("`nNone accepted; the first mate's reasons are in the review file.`n") -and $adv -notmatch '(?m)^\(' -and $lrc -eq 0) "[$r] [$adv] $($l -join '|')"
-Check 'review note for none' ((Rt "$p\.firstmate\reviews\f.md").EndsWith("## First mate`nNone accepted.`n")) (Rt "$p\.firstmate\reviews\f.md")
+Check 'review note for none' ((Nl (Rt "$p\.firstmate\reviews\f.md")).EndsWith("## First mate`nNone accepted.`n")) (Rt "$p\.firstmate\reviews\f.md")
 
 # refusals leave both files untouched
-$p = FoldProj $rev 'lf'; $b0 = Rt "$p\.firstmate\briefs\f.md"
+$p = FoldProj $rev $eol; $b0 = Rt "$p\.firstmate\briefs\f.md"
 foreach ($bad in '5', '0', '1-9', '3-1', 'x', ' ', '1;2') {
     $r = Qr @('fold', 'f', '-Agree', $bad, '-Project', $p)
     Check "refused -Agree [$bad]" ($rc -eq 1 -and $r -like 'refused:*' -and (Rt "$p\.firstmate\briefs\f.md") -eq $b0) "[$r] rc=$rc"
 }
 $r = Qr @('fold', 'f', '-Project', $p); Check 'refused: -Agree missing' ($rc -eq 1 -and $r -like 'refused:*-Agree*') "[$r] rc=$rc"
-$p = FoldProj "VERDICT: go`n1) paren style`n2) second`n" 'lf'; $r = Qr @('fold', 'f', '-Agree', 'all', '-Project', $p)
+$p = FoldProj "VERDICT: go`n1) paren style`n2) second`n" $eol; $r = Qr @('fold', 'f', '-Agree', 'all', '-Project', $p)
 Check 'refused: reviewer used 1) (no items)' ($rc -eq 1 -and $r -like 'refused:*no numbered*') "[$r] rc=$rc"
-$p = FoldProj "VERDICT: go`n1. a`n3. c`n" 'lf'; $r = Qr @('fold', 'f', '-Agree', '1', '-Project', $p)
+$p = FoldProj "VERDICT: go`n1. a`n3. c`n" $eol; $r = Qr @('fold', 'f', '-Agree', '1', '-Project', $p)
 Check 'refused: gap in numbering' ($rc -eq 1 -and $r -like 'refused:*1..2*') "[$r] rc=$rc"
-$p = FoldProj "1. a`n2. b`n" 'lf'; $r = Qr @('fold', 'f', '-Agree', 'all', '-Project', $p)
+$p = FoldProj "1. a`n2. b`n" $eol; $r = Qr @('fold', 'f', '-Agree', 'all', '-Project', $p)
 Check 'refused: no VERDICT line' ($rc -eq 1 -and $r -like 'refused:*VERDICT*') "[$r] rc=$rc"
 $p = Proj; $null = Brief $p 'f'; $r = Qr @('fold', 'f', '-Agree', 'all', '-Project', $p); Check 'refused: no review file' ($rc -eq 1 -and $r -like 'refused:*no review*') "[$r] rc=$rc"
+}
 
 # CRLF brief keeps CRLF; LF stays LF
 $p = FoldProj $rev 'crlf'; $r = Qr @('fold', 'f', '-Agree', '1,3', '-Project', $p); $bt = Rt "$p\.firstmate\briefs\f.md"
