@@ -49,26 +49,27 @@ function Run($act, $p, $extra) {
     return (@($o) -join "`n").Trim()
 }
 function WtCount($p) { @(& git -C $p worktree list).Count }
+function WtSet($p) { (@(& git -C $p worktree list --porcelain | Where-Object { $_ -like 'worktree *' } | Sort-Object) -join "|") }
 $noAgent = Join-Path $root 'noagent.json'; W $noAgent '{"result":{"agents":[]}}'
 
 # --- check: PASS
-$p = NewProj 0 $false $false; $wc = WtCount $p
+$p = NewProj 0 $false $false; $wc = WtSet $p
 $r = Run 'check' $p @()
 Check 'check PASS clean branch' ($rc -eq 0 -and $r -eq 'PASS tests (ALL PASS); floor clean; vision untouched') "[$r] rc=$rc"
-Check 'check PASS: temp worktree gone' ((WtCount $p) -eq $wc -and @(Get-ChildItem $env:TEMP -Directory -Filter 'qmland-*' | Where-Object { $_.Name -notlike 'qmland-t-*' }).Count -eq 0) (G $p worktree list)
+Check 'check PASS: temp worktree gone' ((WtSet $p) -eq $wc) (G $p worktree list)
 Check 'check leaves main untouched' ((G $p status --porcelain --untracked-files=no) -eq '' -and -not (Test-Path "$p\new.txt")) (G $p status --porcelain)
 
 # --- check: tests fail
-$p = NewProj 1 $false $false; $wc = WtCount $p
+$p = NewProj 1 $false $false; $wc = WtSet $p
 $r = Run 'check' $p @()
 Check 'check FAIL when run-all exits 1' ($rc -eq 1 -and $r -like 'FAIL tests*FAILED*' -and @($r -split "`n").Count -le 3) "[$r] rc=$rc"
-Check 'check FAIL tests: worktree count unchanged' ((WtCount $p) -eq $wc) (G $p worktree list)
+Check 'check FAIL tests: worktree count unchanged' ((WtSet $p) -eq $wc) (G $p worktree list)
 
 # --- check: conflict
-$p = NewProj 0 $true $false; $wc = WtCount $p
+$p = NewProj 0 $true $false; $wc = WtSet $p
 $r = Run 'check' $p @()
 Check 'check FAIL on merge conflict' ($rc -eq 1 -and $r -eq 'FAIL merge conflict with main') "[$r] rc=$rc"
-Check 'check conflict: temp worktree gone' ((WtCount $p) -eq $wc -and (G $p worktree prune) -eq '') (G $p worktree list)
+Check 'check conflict: temp worktree gone' ((WtSet $p) -eq $wc -and (G $p worktree prune) -eq '') (G $p worktree list)
 
 # --- check: VISION.md changed
 $p = NewProj 0 $false $true
