@@ -63,7 +63,7 @@ elseif ($txt -and $txt -match '(?im)^\s*[-*]?\s*Time limit:\s*(\d+)\s*min') { $l
 elseif ($Reviewer) { $limit = 20 }
 else { $limit = @{ haiku = 20; sonnet = 45; opus = 60 }[$Tier] }
 $isGit = (-not $Plain) -and (Test-Path -LiteralPath (Join-Path $dir '.git'))
-$prompt = "Read your brief at $target and follow it."
+$prompt = "Read your brief at $target and follow it. The project's shared state is $fm\ (absolute path; do not use a relative .firstmate)."
 $cmds = @()
 if ($isGit) { $cmds += "$HerdrExe worktree create --cwd `"$dir`" --branch fm/$Slug --label `"fm:$Slug`" --no-focus --trust-repository" }
 else { $cmds += "$HerdrExe tab create --workspace <HERDR_WORKSPACE_ID> --cwd `"$dir`" --label `"fm:$Slug`" --no-focus" }

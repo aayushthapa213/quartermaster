@@ -76,7 +76,7 @@ Check 'happy: worktree create flags' ($log -match 'CMD worktree create --cwd .*-
 Check 'happy: no --workspace on worktree create' ($log -notmatch 'worktree create[^\r\n]*--workspace') $log
 Check 'happy: agent start on pane --model sonnet' ($log -match 'CMD agent start fm-s --kind claude --pane wA:p1 -- --permission-mode auto --model sonnet') $log
 $exp = Join-Path $p '.firstmate\briefs\s.md'
-Check 'happy: prompt is pointer with space-safe abs path' ($log.Contains("  [Read your brief at $exp and follow it.]")) $log
+Check 'happy: prompt is pointer with space-safe abs path' ($log.Contains("  [Read your brief at $exp and follow it. The project's shared state is $p\.firstmate\ (absolute path; do not use a relative .firstmate).]")) $log
 Check 'happy: worktree path/branch line' ($r -like '*worktree C:\wt\fm-s branch fm/s*') $r
 Check 'happy: board line present' ($r -match 'board: ') $r
 
@@ -96,7 +96,7 @@ $q = NewProj $null '' $null $true
 $pf = Join-Path $root 'rev prompt.md'; W $pf "review this`n"
 Reset; $r = Run @('ignored', '-Reviewer', '-PromptFile', $pf, '-Project', $q); $log = Log
 Check 'reviewer: skips gate, fm-assistant, opus, plain tab' ($rc -eq 0 -and $log -match 'CMD tab create .*--label fm:assistant' -and $log -match 'agent start fm-assistant .*--model opus' -and $log -notmatch 'worktree create' -and $r -like 'dispatched fm-assistant (opus)*') "[$r] $log"
-Check 'reviewer: prompt points at PromptFile' ($log.Contains("[Read your brief at $pf and follow it.]")) $log
+Check 'reviewer: prompt points at PromptFile' ($log.Contains("[Read your brief at $pf and follow it. The project's shared state is $q\.firstmate\ ")) $log
 Check 'reviewer: board skipped' ($r -match 'board: n/a') $r
 Reset; $r = Run @('ignored', '-Reviewer', '-Tier', 'sonnet', '-PromptFile', $pf, '-Project', $q); Check 'reviewer: -Tier overrides' ((Log) -match '--model sonnet') (Log)
 $r = Run @('ignored', '-Reviewer', '-Project', $q); Check 'reviewer: needs PromptFile' ($r -like 'refused assistant:*PromptFile*' -and $rc -eq 1) $r
