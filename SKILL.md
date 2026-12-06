@@ -1,6 +1,6 @@
 ---
 name: quartermaster
-description: Use when the user says "quartermaster", "qm" or "be my quartermaster": one liaison agent (the first mate) delegates tasks to a reviewed crew, supervises it, and reports only outcomes and real decisions.
+description: Use when the user says "quartermaster", "qm" as a command to the crew, or "be my quartermaster": a liaison agent runs a reviewed crew and reports only outcomes and real decisions.
 ---
 
 # Quartermaster — one liaison, a crew behind it
