@@ -1,0 +1,55 @@
+# Quartermaster
+
+One liaison, a crew behind it: a Claude Code skill for Windows where the captain talks to a single first mate. The first mate splits the ask into tasks, gets every brief reviewed, dispatches cheap crewmates through Herdr, checks their work and reports plain outcomes. `.firstmate/HANDOFF.md` keeps the voyage alive across compaction and new sessions.
+
+## Table of contents
+- [Layout](#layout)
+- [Install](#install)
+- [How a voyage runs](#how-a-voyage-runs)
+- [Rules for changes](#rules-for-changes)
+- [Credits](#credits)
+
+## Layout
+| Path | Purpose |
+|---|---|
+| `SKILL.md` | The skill itself: hard rules, tiers, review gate, lifecycle, watch, handoff, shortcuts. |
+| `references/briefs.md` | Brief and report templates for crewmates. |
+| `references/herdr.md` | Dispatch and supervision commands (Herdr backends, model flags, wait/read/prompt). |
+| `references/protect.md` | Protected files: guard, unlock, vault. |
+| `references/retire.md` | Retire and stow: archive, close tab, remove worktree. |
+| `references/specialists.md` | Specialist and overseer pairs for domain tools. |
+| `references/handoff.md` | HANDOFF.md upkeep, the 35% compaction trigger, resuming after compaction or a restart. |
+| `scripts/qm-watch.ps1` | Cheap 20-minute crew watch (prints `OK` or only the problems). |
+| `scripts/qm-retire.ps1` | Retire a finished crewmate; refuses dirty worktrees. |
+| `scripts/qm-context.ps1` | Hook: warns at 30% and 35% context, and hints at session start to read HANDOFF.md. |
+| `scripts/install-handoff.ps1` | Adds the handoff hooks and the 35% compact window to one project's `.claude/settings.json`. |
+| `guard/` | The protection guard (`protect.ps1` hook, `vault.ps1` backups, `install.ps1`, `common.ps1`). |
+| `templates/crew.md` | Per-project crew file (roster, stack, protected files, decisions, context window). |
+| `templates/HANDOFF.md` | Per-project handoff file (goal, decisions, crew, watch, escalations, next steps, paths). |
+| `tests/` | Scratch-dir tests for the context hook and the installer. |
+| `backups/` | Dated copies of earlier `SKILL.md` versions. |
+
+## Install
+1. Skill folder: `git clone <this repository> ~/.claude/skills/quartermaster`. Needs Windows PowerShell 5.1, git and Herdr.
+2. Guard (per project, once, with the captain's OK): `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\guard\install.ps1 -Project <dir>`. Details: `references/protect.md`.
+3. Handoff (per project, once): `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\install-handoff.ps1 -Project <dir>`. It backs up and edits only `<dir>\.claude\settings.json` (add `-Local` for `settings.local.json`) and never touches `~\.claude\settings.json`. Details: `references/handoff.md`.
+4. Say "quartermaster" in Claude Code.
+
+## How a voyage runs
+1. Intake: the first mate reads `.firstmate/crew.md` and the backlog, and splits the ask into ship and scout tasks.
+2. Review gate: each brief is written to `.firstmate/briefs/`, then a fresh reviewer checks it; nothing starts unreviewed.
+3. Dispatch: crewmates start in their own Herdr tabs on the cheapest model that fits, and a 20-minute watch job runs.
+4. Supervise and verify: the first mate waits on completions, checks the work and corrects it at most twice.
+5. Retire at once: a verified crewmate is archived and closed with `qm-retire.ps1`.
+6. Report: one short block per task; real decisions go to the captain, nothing is merged or pushed without the captain's word.
+7. Throughout, `.firstmate/HANDOFF.md` is updated at each milestone; after compaction or a restart, "ahoy" reads it first.
+
+## Rules for changes
+- Protected files (listed in the project's `crew.md`) are edited only by the first mate, with the captain's OK, after a vault snapshot. Never touch `.firstmate/guard/`.
+- Guard scripts (`guard/*.ps1`) change only on the captain's request.
+- No AI attribution anywhere: no Co-Authored-By trailer, no Generated-with line in commits, PRs or files.
+- Run PowerShell scripts with `-NoProfile -ExecutionPolicy Bypass -File`, never inside `-Command`. Hook output stays ASCII.
+- Keep `SKILL.md` small; put details in `references/`. Run `tests/test-context.ps1` and `tests/test-install.ps1` after changing the hook scripts.
+
+## Credits
+Adapted from github.com/kunchenguid/firstmate (MIT); work-style rules inspired by github.com/DietrichGebert/ponytail (MIT).
