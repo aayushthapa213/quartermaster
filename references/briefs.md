@@ -23,10 +23,11 @@ Vision: VISION.md (read it if the task touches goals). Brief conflicts with VISI
 - Never touch .firstmate/guard/ (the guard and its unlock file).
 - Commits, PRs and files carry no AI attribution (no Co-Authored-By trailer, no Generated-with line).
 - Report to the first mate (whoever briefed you); shared state is in .firstmate/.
+- <coding task: paste the "Coding tasks only" rules here; else delete this line>
 - Do not ask the captain; if blocked on a real decision, stop and return
   BLOCKED: <the decision, options, your recommendation>.
 - End with: STATUS (done|blocked|failed), what changed (paths/branch),
-  how you verified it, anything left open. Write it to .firstmate/reports/<slug>.md too.
+  how you verified it, "Skipped / risk" in 1-2 lines. Write it to .firstmate/reports/<slug>.md too.
 ```
 
 The guard scans whole command text, so write briefs that quote dangerous commands with the Write tool, not a shell heredoc.
@@ -49,5 +50,20 @@ Run from the first mate's shell; `<skill>` is the skill folder, `<dir>` the proj
 STATUS: done | blocked | failed
 Changed: <paths / branch / commits>
 Verified: <how>
-Open: <anything left>
+Skipped / risk: <anything deliberately left out, and the risk>
 ```
+
+## Coding tasks only: work rules
+Paste into the brief's `## Rules` when the task writes or changes code (not scouting, docs or research).
+```
+- Scope: before editing, find the callers, tests, fixtures, config and exports your change touches; update them too, or say why not.
+- Take the first rung that works: (1) does the code you add need to exist at all? (never applies to what the Spec asks for)
+  (2) does the codebase already have it (grep for a helper)? (3) standard library or platform? (4) a dependency already installed?
+  (5) one line? (6) only then the minimum new code.
+- Never cut: validation at trust boundaries, data-loss handling, security, accessibility, error handling callers rely on,
+  tests, or anything the captain asked for.
+- Prefer the smallest change that fully meets the brief. Do not push back on or stall over the brief's scope.
+- "Skipped / risk" in your report names anything deliberately left out.
+```
+
+Coding work rules adapted from github.com/DietrichGebert/ponytail (MIT).
