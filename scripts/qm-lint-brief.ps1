@@ -23,6 +23,13 @@ function Content($k) { @($body[$k] | Where-Object { $_.Trim() -ne '' -and $_ -no
 $out = @(); $risk = @()
 foreach ($k in $want.Keys) { if (-not $body.ContainsKey($k)) { $out += "LINT: missing section '## $k'" } }
 foreach ($k in 'Captain''s intent', 'Spec', 'Definition of done') { if ($body.ContainsKey($k) -and (Content $k).Count -eq 0) { $out += "LINT: section '$k' is empty" } }
+# a line that is ONLY a <placeholder> in intent/spec/done is unfilled template text; lines inside ``` fences are quotes
+$ph = $null; $fence = $false
+for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match '^\s*```') { $fence = -not $fence; continue }
+    if ($lines[$i] -match '^##\s+(?!#)') { $ph = $null; foreach ($k in 'Captain''s intent', 'Spec', 'Definition of done') { if ($lines[$i] -imatch ('^##\s+' + $want[$k] + '\b')) { $ph = $k } }; continue }
+    if ($ph -and -not $fence -and $lines[$i] -match '^\s*[-*]?\s*<[^<>]+>\s*$') { $out += "LINT: unfilled placeholder in $ph (line $($i + 1))" }
+}
 if ($Final -and $body.ContainsKey("Assistant's advice") -and (Content "Assistant's advice").Count -eq 0) { $out += "LINT: Assistant's advice is empty (-Final)" }
 if ($body.ContainsKey('Definition of done')) {
     $n = @($body['Definition of done'] | Where-Object { $_ -match '^\s*(?:[-*]|\d+[.)])\s+\S' }).Count
