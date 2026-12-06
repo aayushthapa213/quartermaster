@@ -1,0 +1,80 @@
+# qm-floor.ps1 - mechanical shortcut scan of a crewmate's committed work (no paid review needed when clean).
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qm-floor.ps1 <slug> [-Project <dir>] [-Base main]
+# Scans `git diff <base>...fm/<slug>`; prints `FLOOR: <file>:<line> <what>` (max 20, then `+N more`), then
+# `clean` if none, and a last line `review: needed|optional`. Exit 0 unless git fails (one line, exit 1).
+param([Parameter(Mandatory)][string]$Slug, [string]$Project = '.', [string]$Base = 'main')
+$ErrorActionPreference = 'Stop'
+$dir = (Resolve-Path -LiteralPath $Project).Path
+$br = "fm/$Slug"
+function GitOut { $o = & git -c core.quotepath=false -C $dir @args; if ($LASTEXITCODE -ne 0) { Write-Output "floor $Slug`: git failed ($($args -join ' '))"; exit 1 }; return @($o) }
+$null = GitOut rev-parse --verify --quiet "$Base^{commit}"
+$null = GitOut rev-parse --verify --quiet "$br^{commit}"
+$found = New-Object System.Collections.Generic.List[string]
+function Add($m) { $found.Add("FLOOR: $m") }
+
+# changed files
+$status = GitOut diff --no-color --no-renames --name-status "$Base...$br"
+$changed = @(); $deleted = @()
+foreach ($l in $status) { $p = $l -split "`t", 2; if ($p.Count -lt 2) { continue }; if ($p[0] -eq 'D') { $deleted += $p[1] } else { $changed += $p[1] }; if ($p[0] -eq 'D') { $changed += $p[1] } }
+$testName = '(^|/)(test_[^/]*|[^/]*[._-](test|spec)s?\.[^/]+|[^/]*Tests?\.[^/]+|[^/]*\.Tests\.ps1|tests?/[^/]+|__tests__/[^/]+)$'
+foreach ($f in $deleted) { if ($f -match $testName) { Add "$f`:0 test file deleted" } }
+
+# added lines
+$rules = @(
+    @('test skipped', '\.skip\(|\bxit\(|\bxdescribe\(|\bit\.only\(|\bdescribe\.only\(|@pytest\.mark\.skip|\bIt\b.*\s-Skip\b|\[Ignore\]|\bt\.Skip\('),
+    @('suppression', '@ts-ignore|@ts-nocheck|eslint-disable|#\s*type:\s*ignore|#\s*noqa|#pragma warning disable'),
+    @('empty catch', 'catch\s*(\([^)]*\))?\s*\{\s*\}|except\s*:\s*pass')
+)
+$cur = ''; $ln = 0
+foreach ($l in (GitOut diff --no-color --no-renames -U0 "$Base...$br")) {
+    if ($l -like '+++ b/*') { $cur = $l.Substring(6); continue }
+    if ($l -like '+++ *' -or $l -like '--- *') { continue }
+    if ($l -match '^@@ -\S+ \+(\d+)') { $ln = [int]$Matches[1]; continue }
+    if ($l.StartsWith('+')) {
+        foreach ($r in $rules) { if ($l -match $r[1]) { Add "$cur`:$ln $($r[0]): $($l.Substring(1).Trim())" } }
+        $ln++
+    }
+}
+
+# protected files (same rule as qm-lint-brief: escape, * -> [^/]*, case-insensitive)
+$prot = @('VISION.md')
+$crew = Join-Path $dir '.firstmate\crew.md'
+if (Test-Path -LiteralPath $crew) {
+    $in = $false
+    foreach ($l in (Get-Content -LiteralPath $crew -Encoding UTF8)) {
+        if ($l -match '^##\s+Protected files') { $in = $true; continue }
+        if ($l -match '^##\s') { $in = $false }
+        if ($in -and $l -match '^\s*[-*]\s+(.+?)\s*$') { $prot += $Matches[1].Trim('`', ' ') }
+    }
+}
+$globs = @($prot | ForEach-Object { '^' + ([regex]::Escape($_.Replace('\', '/')) -replace '\\\*', '[^/]*') + '$' })
+foreach ($f in ($changed | Select-Object -Unique)) { foreach ($g in $globs) { if ($f -match "(?i)$g") { Add "$f`:0 protected file touched"; break } } }
+
+# files outside the brief
+$bf = Join-Path $dir ".firstmate\briefs\$Slug.md"
+if (Test-Path -LiteralPath $bf) {
+    $txt = Get-Content -LiteralPath $bf -Raw -Encoding UTF8
+    $named = @()
+    foreach ($m in [regex]::Matches($txt, '[^\s`"''()<>,;|]*[\\/][^\s`"''()<>,;|]*\.[A-Za-z0-9]+|`[^`\s]+\.[A-Za-z0-9]+`')) {
+        $p = $m.Value.Trim('`', '.', ':', ')', '*').Replace('\', '/')
+        if ($p -match '(?i)^\$env:|temp/|^https?:|\.firstmate/') { continue }
+        $root = $dir.Replace('\', '/').TrimEnd('/') + '/'
+        if ($p.StartsWith($root, 'OrdinalIgnoreCase')) { $p = $p.Substring($root.Length) }
+        $p = $p.TrimStart('/').TrimStart('.', '/')
+        if ($p -match '^[A-Za-z]:') { continue }
+        if ($p) { $named += $p }
+    }
+    $named = @($named | Select-Object -Unique)
+    if ($named.Count -gt 0) {
+        foreach ($f in ($changed | Select-Object -Unique)) {
+            $ok = $false
+            foreach ($n in $named) { if ($f -ieq $n -or $f.StartsWith($n.TrimEnd('/') + '/', 'OrdinalIgnoreCase')) { $ok = $true; break } }
+            if (-not $ok) { Add "$f not named in the brief" }
+        }
+    }
+}
+
+if ($found.Count -eq 0) { Write-Output 'clean'; Write-Output 'review: optional'; exit 0 }
+$found | Select-Object -First 20 | ForEach-Object { Write-Output $_ }
+if ($found.Count -gt 20) { Write-Output "+$($found.Count - 20) more" }
+Write-Output 'review: needed'
