@@ -35,6 +35,8 @@ The guard scans whole command text, so write briefs that quote dangerous command
 
 ## Checks (first mate runs these)
 Run from the first mate's shell; `<skill>` is the skill folder, `<dir>` the project.
+- Create a brief: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-brief.ps1 new <slug> [-Coding] [-Minutes <n>] -Project <dir>`.
+  Run the review gate: `... qm-review.ps1 start <slug>... | fold <slug> -Agree <list|all|none> [-Note <text>] | close -Project <dir>`.
 - Before the review gate: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-lint-brief.ps1 <slug> -Project <dir>`.
   Fix every `LINT:` line. `RISK:` lines go to the reviewer. A clean brief prints `ok`.
 - Before dispatch: the same command with `-Final` added (also requires a filled Assistant's advice).
@@ -55,7 +57,8 @@ Skipped / risk: <anything deliberately left out, and the risk>
 ```
 
 ## Coding tasks only: work rules
-Paste into the brief's `## Rules` when the task writes or changes code (not scouting, docs or research).
+Paste into the brief's `## Rules` when the task writes or changes code (not scouting, docs or research). `qm-brief.ps1 new -Coding` pastes the lines between the markers below (single source).
+<!-- coding-rules:start -->
 ```
 - Scope: before editing, find the callers, tests, fixtures, config and exports your change touches; update them too, or say why not.
 - Take the first rung that works: (1) does the code you add need to exist at all? (never applies to what the Spec asks for)
@@ -66,5 +69,6 @@ Paste into the brief's `## Rules` when the task writes or changes code (not scou
 - Prefer the smallest change that fully meets the brief. Do not push back on or stall over the brief's scope.
 - "Skipped / risk" in your report names anything deliberately left out.
 ```
+<!-- coding-rules:end -->
 
 Coding work rules adapted from github.com/DietrichGebert/ponytail (MIT).
