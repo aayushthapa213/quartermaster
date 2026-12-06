@@ -3,6 +3,7 @@ Read when writing a brief or when a crewmate's report format matters.
 # Brief and report templates
 
 Write each brief to `.firstmate/briefs/<slug>.md`. Every brief is self-contained: the crewmate sees nothing else.
+Briefs say "the first mate" and ".firstmate/", and never name this skill or its short form: that would load the skill inside the crewmate.
 
 ```
 ## Captain's intent
@@ -19,6 +20,7 @@ Write each brief to `.firstmate/briefs/<slug>.md`. Every brief is self-contained
 - Do not merge, push, publish, or delete anything outside your worktree/scratch.
 - Never edit, move or delete a protected file (listed in .firstmate/crew.md).
 - Never touch .firstmate/guard/ (the guard and its unlock file).
+- Report to the first mate (whoever briefed you); shared state is in .firstmate/.
 - Do not ask the captain; if blocked on a real decision, stop and return
   BLOCKED: <the decision, options, your recommendation>.
 - End with: STATUS (done|blocked|failed), what changed (paths/branch),
