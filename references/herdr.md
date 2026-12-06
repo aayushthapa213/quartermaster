@@ -61,3 +61,8 @@ Tell the captain which backend you're using in the plan line (e.g. "3 crewmates 
   correction. Try up to two times (going up one tier once if needed), then escalate to the captain.
 - **BLOCKED** from a crewmate: answer it yourself if the answer follows from the captain's intent, the codebase or a
   convention. Escalate only when it really is the captain's call.
+- **Time limit = checkpoint, never kill.** `qm-dispatch` prints `limit: <n> min; wait: ...` (ms timeout, n*60000) and records it in `.firstmate/limits.json`.
+  On `over time: fm-<slug> ...` from `qm-watch` (without `(checkpoint sent)`) or a wait that timed out, send once:
+  `herdr agent prompt fm-<slug> "Time limit reached. At the next safe point stop: if you are on an fm/ branch, commit your work in progress (message starts WIP); if not, do not commit, list the changed files in the report. Write your report with STATUS: blocked, what is done, what is left and your best estimate of the remaining time. Then stop and wait."`
+  Do not re-prompt on later `(checkpoint sent)` lines. Then decide: extend (`herdr agent prompt fm-<slug> "continue for <n> more min"` and
+  `qm-dispatch.ps1 <slug> -Extend <n>`, which sets the limit to elapsed + n and re-arms the watch), step up a tier, or escalate.

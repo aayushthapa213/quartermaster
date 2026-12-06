@@ -1,5 +1,7 @@
 # qm-dispatch.ps1 - review-gated dispatch of one crewmate in one call.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qm-dispatch.ps1 <slug> -Tier haiku|sonnet|opus [-Project <dir>] [-Plain] [-DryRun]
+#        ... [-Minutes <n>]  time limit (default haiku 20, sonnet 45, opus 60, reviewer 20; else a brief line `Time limit: <n> min`)
+#        <slug> -Extend <n>  only rewrites the limit entry: limit = minutes elapsed now + n (no herdr call)
 #        ... -Reviewer -PromptFile <path> [-Tier opus]   (slug is ignored: agent fm-assistant, tab fm:assistant, implies -Plain, no gate, no board)
 # Gate: <dir>/.firstmate/briefs/<slug>.md + reviews/<slug>.md (VERDICT: go|change) + non-placeholder "## Assistant's advice".
 # Workspace: git worktree fm/<slug> (default in a git repo) or a plain tab. Prompt = short pointer to the brief's absolute path
@@ -7,8 +9,32 @@
 # Refuses with one line `refused <slug>: ...` (exit 1). After the workspace exists a failure never deletes anything; it names tab/pane.
 # -HerdrExe: herdr executable (tests point it at a fake shim).
 param([Parameter(Mandatory)][string]$Slug, [ValidateSet('haiku', 'sonnet', 'opus')][string]$Tier, [string]$Project = '.',
-    [switch]$Plain, [switch]$Reviewer, [string]$PromptFile, [switch]$DryRun, [string]$HerdrExe = 'herdr')
+    [switch]$Plain, [int]$Minutes, [int]$Extend, [switch]$Reviewer, [string]$PromptFile, [switch]$DryRun, [string]$HerdrExe = 'herdr')
 $ErrorActionPreference = 'Stop'
+$utf8 = New-Object Text.UTF8Encoding($false)
+function LoadLimits($path) {   # ordered name -> hashtable; missing or corrupt file = empty
+    $h = [ordered]@{}
+    if (Test-Path -LiteralPath $path) {
+        try { $o = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($p in $o.PSObject.Properties) { $e = @{}; foreach ($q in $p.Value.PSObject.Properties) { $e[$q.Name] = $q.Value }; $h[$p.Name] = $e }
+        } catch { $h = [ordered]@{} }
+    }
+    return $h
+}
+function SaveLimits($path, $h) {   # temp file then move: watch and dispatch may run together
+    New-Item -ItemType Directory -Force (Split-Path -Parent $path) | Out-Null
+    $tmp = "$path.$PID.tmp"; [IO.File]::WriteAllText($tmp, ($h | ConvertTo-Json -Depth 4), $utf8); Move-Item -LiteralPath $tmp -Destination $path -Force
+}
+$limPath = Join-Path (Join-Path (Resolve-Path -LiteralPath $Project).Path '.firstmate') 'limits.json'
+if ($PSBoundParameters.ContainsKey('Extend')) {   # returns before the tier check, the gate and every herdr call
+    $lim = LoadLimits $limPath
+    if ($Extend -lt 1) { Write-Output "refused $Slug`: -Extend needs minutes >= 1"; exit 1 }
+    if (-not $lim.Contains("fm-$Slug")) { Write-Output "refused $Slug`: no limit entry for fm-$Slug"; exit 1 }
+    $e = $lim["fm-$Slug"]
+    $el = [int]([DateTime]::UtcNow - [DateTime]::Parse([string]$e.started_utc, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind').ToUniversalTime()).TotalMinutes
+    $e['limit_min'] = $el + $Extend; $e.Remove('checkpoint_utc'); SaveLimits $limPath $lim
+    Write-Output "extended fm-$Slug`: limit $($e['limit_min']) min ($el elapsed + $Extend)"; exit 0
+}
 if ($Reviewer) { $Slug = 'assistant'; $Plain = $true; if (-not $PSBoundParameters.ContainsKey('Tier')) { $Tier = 'opus' } }
 function Refuse($m) { Write-Output "refused $Slug`: $m"; exit 1 }
 if (-not $Tier) { Refuse 'need -Tier haiku|sonnet|opus' }
@@ -32,6 +58,10 @@ if ($Reviewer) {
     $adv = $m.Groups[1].Value.Trim()
     if (-not $m.Success -or $adv -eq '' -or $adv -match '^\(filled after review\)$') { Refuse "brief's Assistant's advice is empty or still the placeholder" }
 }
+if ($PSBoundParameters.ContainsKey('Minutes')) { if ($Minutes -lt 1) { Refuse '-Minutes must be >= 1' }; $limit = $Minutes }
+elseif ($txt -and $txt -match '(?im)^\s*[-*]?\s*Time limit:\s*(\d+)\s*min') { $limit = [int]$Matches[1] }
+elseif ($Reviewer) { $limit = 20 }
+else { $limit = @{ haiku = 20; sonnet = 45; opus = 60 }[$Tier] }
 $isGit = (-not $Plain) -and (Test-Path -LiteralPath (Join-Path $dir '.git'))
 $prompt = "Read your brief at $target and follow it."
 $cmds = @()
@@ -81,6 +111,10 @@ if ($hx -ne 0) {
 $null = Hx agent prompt $name $prompt
 if ($hx -ne 0) { Fail 'agent prompt failed' }
 
+$lim = LoadLimits $limPath   # written only now: never on -DryRun or a refusal
+$lim[$name] = @{ limit_min = $limit; started_utc = [DateTime]::UtcNow.ToString('o') }
+try { SaveLimits $limPath $lim } catch { }
+
 # 6. confirm working
 $working = $false
 for ($t = 0; $t -lt 20 -and -not $working; $t++) {
@@ -106,3 +140,4 @@ $tail = $(if ($wtPath) { "worktree $wtPath branch fm/$Slug" } elseif ($isGit) { 
 if (-not $working) { $tail += ' | WARN: not working after 20s, check the pane' }
 Write-Output $tail
 Write-Output $board
+Write-Output "limit: $limit min; wait: herdr agent wait $name --until done --timeout $([long]$limit * 60000)"

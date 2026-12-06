@@ -71,7 +71,7 @@ Check 'exists: no worktree created' ((Log) -notmatch 'worktree create') (Log)
 Reset
 $r = Run @('s', '-Tier', 'sonnet', '-Project', $p); $log = Log
 Check 'happy: exit 0, dispatched line' ($rc -eq 0 -and $r -like 'dispatched fm-s (sonnet) tab wA:t1 pane wA:p1*') "[$r] rc=$rc"
-Check 'happy: <=3 lines' (@($r -split "`n").Count -le 3) $r
+Check 'happy: <=4 lines' (@($r -split "`n").Count -le 4) $r
 Check 'happy: worktree create flags' ($log -match 'CMD worktree create --cwd .*--branch fm/s --label fm:s --no-focus --trust-repository') $log
 Check 'happy: no --workspace on worktree create' ($log -notmatch 'worktree create[^\r\n]*--workspace') $log
 Check 'happy: agent start on pane --model sonnet' ($log -match 'CMD agent start fm-s --kind claude --pane wA:p1 -- --permission-mode auto --model sonnet') $log
@@ -100,6 +100,39 @@ Check 'reviewer: prompt points at PromptFile' ($log.Contains("[Read your brief a
 Check 'reviewer: board skipped' ($r -match 'board: n/a') $r
 Reset; $r = Run @('ignored', '-Reviewer', '-Tier', 'sonnet', '-PromptFile', $pf, '-Project', $q); Check 'reviewer: -Tier overrides' ((Log) -match '--model sonnet') (Log)
 $r = Run @('ignored', '-Reviewer', '-Project', $q); Check 'reviewer: needs PromptFile' ($r -like 'refused assistant:*PromptFile*' -and $rc -eq 1) $r
+
+# --- time limits (limits.json)
+function Lim($pp) { $f = "$pp\.firstmate\limits.json"; if (Test-Path $f) { [IO.File]::ReadAllText($f) | ConvertFrom-Json } else { $null } }
+function AddBrief($pp, $slug, $text) { [IO.File]::AppendAllText("$pp\.firstmate\briefs\$slug.md", $text, $utf8) }
+$lp = NewProj 's' 'go on' 'go' $true
+Reset; $r = Run @('s', '-Tier', 'sonnet', '-Project', $lp); $L = Lim $lp
+Check 'limit: tier default written' ($L.'fm-s'.limit_min -eq 45 -and $L.'fm-s'.started_utc) ([IO.File]::ReadAllText("$lp\.firstmate\limits.json"))
+Check 'limit: no BOM' ([IO.File]::ReadAllBytes("$lp\.firstmate\limits.json")[0] -eq 123) 'BOM'
+Check 'limit: output line, <=4 lines' ($r -match '(?m)^limit: 45 min; wait: herdr agent wait fm-s --until done --timeout 2700000$' -and @($r -split "`n").Count -le 4) $r
+$lp = NewProj 's' 'go on' 'go' $true; Reset; $null = Run @('s', '-Tier', 'opus', '-Project', $lp); Check 'limit: opus 60, timeout 3600000' ((Lim $lp).'fm-s'.limit_min -eq 60) ''
+$lp = NewProj 's' 'go on' 'go' $true; Reset; $null = Run @('s', '-Tier', 'haiku', '-Project', $lp); Check 'limit: haiku 20' ((Lim $lp).'fm-s'.limit_min -eq 20) ''
+$lp = NewProj 's' 'go on' 'go' $true; AddBrief $lp 's' "Time limit: 10 min`n"
+Reset; $r = Run @('s', '-Tier', 'sonnet', '-Project', $lp); Check 'limit: brief line wins over tier default' ((Lim $lp).'fm-s'.limit_min -eq 10 -and $r -match 'limit: 10 min') $r
+Reset; Remove-Item "$lp\.firstmate\limits.json"; $r = Run @('s', '-Tier', 'sonnet', '-Minutes', '7', '-Project', $lp); Check 'limit: -Minutes wins over brief' ((Lim $lp).'fm-s'.limit_min -eq 7 -and $r -match 'timeout 420000') $r
+$lp = NewProj 's' 'go on' 'go' $true; AddBrief $lp 's' "Quote: `Time limit: 10 min` and a sentence saying Time limit: 5 min is a format.`n"
+Reset; $null = Run @('s', '-Tier', 'sonnet', '-Project', $lp); Check 'limit: phrase inside a sentence/backticks ignored' ((Lim $lp).'fm-s'.limit_min -eq 45) ''
+$lp = NewProj 's' 'go on' 'go' $true; AddBrief $lp 's' "- time limit: 12 MIN`n"
+Reset; $null = Run @('s', '-Tier', 'sonnet', '-Project', $lp); Check 'limit: bullet, any case' ((Lim $lp).'fm-s'.limit_min -eq 12) ''
+$lp = NewProj 's' 'go on' 'go' $true; Reset; $null = Run @('s', '-Tier', 'sonnet', '-DryRun', '-Project', $lp)
+Check 'limit: dry-run writes nothing' (-not (Test-Path "$lp\.firstmate\limits.json")) ''
+$lp = NewProj 's' 'go on' 'go' $true; W "$lp\.firstmate\limits.json" '{garbage'; Reset; $null = Run @('s', '-Tier', 'sonnet', '-Project', $lp)
+Check 'limit: corrupt file recreated' ((Lim $lp).'fm-s'.limit_min -eq 45) ''
+$lp = NewProj 's' 'go on' 'go' $true; Reset; Set-Content "$fake\agents.json" '{"id":"x","result":{"agents":[{"name":"fm-s"}]}}'; $null = Run @('s', '-Tier', 'sonnet', '-Project', $lp)
+Check 'limit: refusal writes nothing' (-not (Test-Path "$lp\.firstmate\limits.json")) ''
+# merge + -Extend
+$lp = NewProj 's' 'go on' 'go' $true; $old = ([DateTime]::UtcNow.AddMinutes(-30)).ToString('o')
+W "$lp\.firstmate\limits.json" ('{"fm-a":{"limit_min":20,"started_utc":"' + $old + '"},"fm-s":{"limit_min":45,"started_utc":"' + $old + '","checkpoint_utc":"' + $old + '"}}')
+Reset; $r = Run @('s', '-Extend', '15', '-Project', $lp); $L = Lim $lp
+Check 'extend: limit = elapsed + n, only that entry, no herdr call, checkpoint cleared' ($rc -eq 0 -and $L.'fm-s'.limit_min -in 45, 46 -and $L.'fm-s'.started_utc -eq $old -and -not $L.'fm-s'.checkpoint_utc -and $L.'fm-a'.limit_min -eq 20 -and (Log) -eq '') "[$r] $(Lim $lp | ConvertTo-Json) log=[$(Log)]"
+$r = Run @('zzz', '-Extend', '5', '-Project', $lp); Check 'extend: refused without entry' ($r -like 'refused zzz: no limit entry*' -and $rc -eq 1) "[$r] rc=$rc"
+$r = Run @('s', '-Extend', '0', '-Project', $lp); Check 'extend: refuses 0' ($rc -eq 1) "[$r]"
+Reset; $null = Run @('s', '-Tier', 'sonnet', '-Project', $lp); $L = Lim $lp; Check 'merge: dispatch keeps other entries' ($L.'fm-a' -and $L.'fm-s' -and $L.'fm-s'.limit_min -eq 45) ''
+Reset; $r = Run @('ignored', '-Reviewer', '-PromptFile', $pf, '-Project', $q); Check 'limit: reviewer 20' ((Lim $q).'fm-assistant'.limit_min -eq 20 -and $r -match 'limit: 20 min') $r
 
 Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 Write-Host "$($n - $fail)/$n passed"

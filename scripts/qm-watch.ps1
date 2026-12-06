@@ -33,8 +33,29 @@ if ($null -ne $agents) {
         } catch { $seen = @{} }   # corrupt state: start over
     }
     $next = [ordered]@{}
+    # per-crewmate time limits (written by qm-dispatch): prune gone agents (only here, never when herdr failed)
+    $limPath = Join-Path $fmDir 'limits.json'
+    $lim = [ordered]@{}; $limDirty = $false
+    if (Test-Path -LiteralPath $limPath) {
+        try { $o = Get-Content -LiteralPath $limPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($p in $o.PSObject.Properties) { $e = @{}; foreach ($q in $p.Value.PSObject.Properties) { $e[$q.Name] = $q.Value }; $lim[$p.Name] = $e }
+        } catch { $lim = [ordered]@{} }
+    }
+    $names = @($agents | ForEach-Object { $_.name })
+    foreach ($k in @($lim.Keys)) { if ($names -notcontains $k) { $lim.Remove($k); $limDirty = $true } }
     foreach ($a in $agents) {
-        if ($a.agent_status -eq 'blocked') { $lines.Add("$($a.name) is blocked") }
+        $over = $false
+        if ($lim.Contains($a.name) -and $a.agent_status -in 'working','blocked') {
+            $e = $lim[$a.name]
+            $em = [int]($now - [DateTime]::Parse([string]$e.started_utc, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind').ToUniversalTime()).TotalMinutes
+            if ($em -gt [int]$e.limit_min) {
+                $over = $true
+                $sent = $(if ($e.ContainsKey('checkpoint_utc')) { ' (checkpoint sent)' } else { '' })
+                $lines.Add("over time: $($a.name) $em/$($e.limit_min) min -> checkpoint$sent")
+                if (-not $sent) { $e['checkpoint_utc'] = $now.ToString('o'); $limDirty = $true }
+            }
+        }
+        if ($a.agent_status -eq 'blocked' -and -not $over) { $lines.Add("$($a.name) is blocked") }
         if ($a.agent_status -in 'idle','done') {   # (d) finished and reported: should be retired
             $slug = $a.name.Substring(3)
             $rep = Join-Path $fmDir "reports\$slug.md"
@@ -45,13 +66,17 @@ if ($null -ne $agents) {
             if ($seen.ContainsKey($a.name)) { $since = $seen[$a.name] }
             $next[$a.name] = $since.ToString('o')
             $mins = [int]($now - $since).TotalMinutes
-            if ($mins -gt $WorkingMinutes) { $lines.Add("$($a.name) has been working for $mins min") }
+            if ($mins -gt $WorkingMinutes -and -not $over -and -not $lim.Contains($a.name)) { $lines.Add("$($a.name) has been working for $mins min") }
         }
     }
     try {
         if (-not (Test-Path -LiteralPath $fmDir)) { New-Item -ItemType Directory -Path $fmDir | Out-Null }
         ($next | ConvertTo-Json) | Out-File -LiteralPath $statePath -Encoding utf8
     } catch { $lines.Add('cannot write watch-state.json: ' + $_.Exception.Message) }
+    if ($limDirty) {
+        try { $tmp = "$limPath.$PID.tmp"; [IO.File]::WriteAllText($tmp, ($lim | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false))); Move-Item -LiteralPath $tmp -Destination $limPath -Force }
+        catch { $lines.Add('cannot write limits.json: ' + $_.Exception.Message) }
+    }
 }
 
 # (b) guard vault check

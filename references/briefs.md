@@ -17,6 +17,7 @@ Vision: VISION.md (read it if the task touches goals). Brief conflicts with VISI
 <the agreed points from the review gate>
 ## Definition of done
 <concrete checks: tests pass, file exists at X, renders, report answers Q>
+Time limit: <n> min (optional; default by tier: haiku 20, sonnet 45, opus 60)
 ## Rules
 - Do not merge, push, publish, or delete anything outside your worktree/scratch.
 - Never edit, move or delete a protected file (listed in .firstmate/crew.md).
