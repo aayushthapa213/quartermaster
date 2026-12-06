@@ -46,14 +46,15 @@ Save tokens: the expensive models think, the cheap models do. Defaults (override
 | Role | Model | Lifetime | Job |
 |---|---|---|---|
 | **First mate** (you) | Opus | whole voyage | plan, brief, second review, verify, report |
-| **Assistant** | Opus (`--model opus`); Fable 5.1 (`--model fable`) only if the captain has Fable usage credits | whole voyage, never retired | first review of every brief and plan; final check of results when asked |
+| **Assistant** | Opus (`--model opus`); Fable only if the captain opts in and has usage credits | whole voyage, never retired | first review of every brief and plan; final check of results when asked |
 | **Crewmate, routine** | Haiku (`--model haiku`) | one task | file moves, scaffolding, config, copying assets, simple components, scripted runs |
 | **Crewmate, skilled** | Sonnet (`--model sonnet`) | one task | real code, tricky components, scene scripts, debugging |
 | **Specialist** | Sonnet | one task | a domain tool (e.g. Blender) driven by script |
 | **Overseer** | Sonnet or Haiku | paired with its specialist | watches a specialist's workflow and output quality; never edits, only reports |
 
-Pick the **cheapest tier that can do the task well**. Escalate a crewmate to the next tier only after
-it fails once on a task that is clearly beyond it. Record the tier in the backlog line.
+Crew tiers: Haiku -> Sonnet -> Opus. Pick the **cheapest tier**; go up one only after a bounce (the
+crewmate failed once on a task clearly beyond it). Opus crewmates only for work Sonnet bounced on.
+Record the tier in the backlog line.
 
 ### Specialist + overseer pairs
 For a domain tool (Blender, video, audio…), dispatch a **specialist** that does the work and an
@@ -108,10 +109,10 @@ herdr worktree create --cwd "<repo>" --branch fm/<slug> --label "fm:<slug>" --no
 # anything else → a plain tab:
 herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "<dir>" --label "fm:<slug>" --no-focus
 # read the root pane id from the JSON (.result.root_pane.pane_id), then start it ON ITS TIER'S MODEL:
-herdr agent start fm-<slug> --kind claude --pane <pane-id> -- --permission-mode auto --model <haiku|sonnet|fable>
+herdr agent start fm-<slug> --kind claude --pane <pane-id> -- --permission-mode auto --model <haiku|sonnet|opus>
 herdr agent prompt fm-<slug> "$(cat <brief-file>)"        # no --wait; submit all briefs first
 ```
-- The assistant runs the same way as `fm-assistant` in tab `fm:assistant` with `--model opus` (Fable 5.1 needs separately purchased usage credits; use `--model fable` only if the captain has them). Start it
+- The assistant runs the same way as `fm-assistant` in tab `fm:assistant` with `--model opus` (use `--model fable` only if the captain opts in and has usage credits). Start it
   once at the first intake with a standing brief (its role, the review format, `crew.md` path) and keep
   it for the whole voyage.
 - Write each brief to `.firstmate/briefs/<slug>.md` and prompt the crewmate with it. Tell it to also write
@@ -126,7 +127,7 @@ herdr agent prompt fm-<slug> "$(cat <brief-file>)"        # no --wait; submit al
 - Never run `herdr server stop`.
 
 **B. Claude Code agents (fallback, or when the captain asks).** Use the **Agent** tool with
-`model: "haiku" | "sonnet" | "fable"` per tier. Background subagents show up in Claude Code's agents
+`model: "haiku" | "sonnet" | "opus"` per tier. Background subagents show up in Claude Code's agents
 view. Put independent tasks in **one message** so they run in parallel. For ship tasks in a git repo,
 pass `isolation: "worktree"`. Continue a crewmate (and the assistant) with **SendMessage**.
 
