@@ -26,6 +26,8 @@ herdr agent prompt fm-<slug> "$(cat <brief-file>)"        # no --wait; submit al
 - `blocked` means the crewmate is at an approval or question prompt. Inspect it with `agent read`. Answer it with
   `agent send-keys` or `agent prompt` only when the answer is yours to give (hard rule 3); otherwise escalate.
 - Send corrections with `herdr agent prompt fm-<slug> "<correction>"`.
+- From Git Bash, prefix `MSYS_NO_PATHCONV=1` when the prompt starts with `/` (a slash command such as `/context`), or Git Bash turns it into a Windows path.
+- `herdr agent wait` must include `--until done`: a finished crewmate goes to `done`, not `idle`.
 - If the captain typed into a crewmate's tab, that input is authoritative. Take it into account at your next review.
 - Never run `herdr server stop`.
 
