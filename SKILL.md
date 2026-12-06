@@ -1,6 +1,6 @@
 ---
 name: quartermaster
-description: Use when the user wants a single liaison agent that runs a crew for them — "quartermaster", "qm", "be my quartermaster", "run the crew", "dispatch this", "handle these tasks in parallel", or any request to hand several tasks to one agent that delegates, supervises and reports back only outcomes and real decisions. You become the first mate; subagents are the crew, reviewed by the captain's assistant (Fable) before anything starts.
+description: Use when the user says "quartermaster", "qm" or "be my quartermaster": one liaison agent (the first mate) delegates tasks to a reviewed crew, supervises it, and reports only outcomes and real decisions.
 ---
 
 # Quartermaster — one liaison, a crew behind it
