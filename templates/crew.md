@@ -28,6 +28,7 @@ Context window: 1000000
 
 ## Protected files
 - README.md
+- VISION.md
 - ARCHITECTURE.md
 - <launch files: package.json, lockfile, config, start scripts…>
 

@@ -25,6 +25,8 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 | `scripts/install-handoff.ps1` | Adds the handoff hooks and the 35% compact window to one project's `.claude/settings.json`. |
 | `guard/` | The protection guard (`protect.ps1` hook, `vault.ps1` backups, `install.ps1`, `common.ps1`). |
 | `templates/crew.md` | Per-project crew file (roster, stack, protected files, decisions, context window). |
+| `templates/VISION.md` | Per-project fixed vision (what we're building, non-negotiable goals, who for, out of bounds). |
+| `references/vision.md` | How VISION.md is drafted, confirmed, protected and changed. |
 | `templates/HANDOFF.md` | Per-project handoff file (goal, decisions, crew, watch, escalations, next steps, paths). |
 | `tests/` | Scratch-dir tests for the context hook and the installer. |
 | `backups/` | Dated copies of earlier `SKILL.md` versions. |
@@ -36,8 +38,8 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 4. Say "quartermaster" in Claude Code.
 
 ## How a voyage runs
-1. Intake: the first mate reads `.firstmate/crew.md` and the backlog, and splits the ask into ship and scout tasks.
-2. Review gate: each brief is written to `.firstmate/briefs/`, then a fresh reviewer checks it; nothing starts unreviewed.
+1. Intake: on a project's first voyage the captain confirms `VISION.md` once (fixed, protected, never edited afterwards). The first mate reads `.firstmate/crew.md` and the backlog, and splits the ask into ship and scout tasks.
+2. Review gate: each brief is written to `.firstmate/briefs/`, then a fresh reviewer checks it against `VISION.md`; nothing starts unreviewed.
 3. Dispatch: crewmates start in their own Herdr tabs on the cheapest model that fits, and a 20-minute watch job runs.
 4. Supervise and verify: the first mate waits on completions, checks the work and corrects it at most twice.
 5. Retire at once: a verified crewmate is archived and closed with `qm-retire.ps1`.
