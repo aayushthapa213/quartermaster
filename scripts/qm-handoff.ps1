@@ -1,6 +1,7 @@
 # qm-handoff.ps1 - keep the mechanical parts of .firstmate/HANDOFF.md current (saves the first mate output tokens).
 #   refresh [-Project <dir>]   rewrites ONLY: the (updated ...) stamp, the Crew table body, the Watch "Cron job id:" value
-#                              (only when the backlog names a cron id not yet in the file), the State of main "(...)" part.
+#                              (when the newest backlog cron id is not in the file, or the same id's deleted state changed; a file id
+#                              that no backlog watch line names is left alone), the State of main "(...)" part.
 #   decision "<text>" [-Project <dir>]   inserts "- <date>: <text>" under "## Decisions"; refuses (exit 1) past 120 lines.
 # -AgentJson: JSON string or file path replacing `herdr agent list` (tests). Backs up to HANDOFF.md.bak. UTF-8, no BOM, line endings kept.
 param([Parameter(Mandatory, Position = 0)][ValidateSet('refresh', 'decision')][string]$Action,
@@ -85,19 +86,29 @@ if ($h -ge 0) {
     }
 }
 
-# watch: newest "watch: cron <id>" backlog line; rewrite only when that id is not yet anywhere in the file
+# watch: target = newest "watch: cron <id>" backlog line (id + deleted state). Compared with the file's own Cron line:
+#   (b) same id: rewrite only when the deleted state differs
+#   (c) a different id that is on no backlog "watch: cron" line: leave (hand-written, fresher)
+#   (d) otherwise: rewrite when the target id is not anywhere in the file
 $h = Find '^## Watch\b'
 $last = @($bl | Where-Object { $_ -match 'watch: cron ([0-9a-f]+)' })
 if ($h -ge 0 -and $last.Count -gt 0) {
     $null = $last[$last.Count - 1] -match 'watch: cron ([0-9a-f]+)(.*)$'
     $id = $Matches[1]; $del = $Matches[2] -match '\bdeleted\b'
-    if (-not ((-join $Lines).Contains($id))) {
+    $e = SecEnd $h
+    $ci = -1
+    for ($i = $h + 1; $i -lt $e; $i++) { if ((Body $Lines[$i]) -match 'Cron job id:') { $ci = $i; break } }
+    $fid = ''; $fdel = $false
+    if ($ci -ge 0 -and (Body $Lines[$ci]) -match 'Cron job id:\s*(?:none \()?([0-9a-f]{6,})') {
+        $fid = $Matches[1]; $fdel = [bool]((Body $Lines[$ci]) -match 'Cron job id:\s*none \(')
+    }
+    if ($fid -eq $id) { $rewrite = ($fdel -ne $del) }
+    elseif ($fid -and -not ($bl | Where-Object { $_ -match ('watch: cron ' + $fid + '(?![0-9a-f])') })) { $rewrite = $false }
+    else { $rewrite = -not ((-join $Lines).Contains($id)) }
+    if ($rewrite -and $ci -ge 0) {
         $v = $id; if ($del) { $v = "none ($id deleted)" }
-        $e = SecEnd $h
-        for ($i = $h + 1; $i -lt $e; $i++) {
-            $b = Body $Lines[$i]
-            if ($b -match 'Cron job id:') { $Lines[$i] = ($b -replace '(Cron job id:\s*)(none \([^)]*\)|<[^>]*>|[^\s.]+)', ('${1}' + $v)) + (Eol $Lines[$i]); break }
-        }
+        $b = Body $Lines[$ci]
+        $Lines[$ci] = ($b -replace '(Cron job id:\s*)(none \([^)]*\)|<[^>]*>|[^\s.]+)', ('${1}' + $v)) + (Eol $Lines[$ci])
     }
 }
 

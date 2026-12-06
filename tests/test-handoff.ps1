@@ -59,7 +59,9 @@ Check 'template is CRLF, real is LF (fixture sanity)' ($tplText.Contains("`r`n")
 # --- real-shaped file (LF) ---
 $p = NewProj $realCopy
 $wt = Join-Path $root 'wt-foo'; G $p worktree add -q $wt -b fm/foo
-Backlog $p @("- [running] foo $em fm-foo/haiku $em a", "- [running] foo $em fm-foo/sonnet $em b", '- watch: cron 94947593 deleted (crew empty)', '- watch: cron cafe1234 (running while crew runs)')
+# the backlog is append-only: the id the file already names stays on a watch line
+$rid = ([regex]::Match((Hf $p), 'Cron job id:\s*(?:none \()?([0-9a-f]{6,})')).Groups[1].Value
+Backlog $p @("- [running] foo $em fm-foo/haiku $em a", "- [running] foo $em fm-foo/sonnet $em b", "- watch: cron $rid (earlier)", '- watch: cron 94947593 deleted (crew empty)', '- watch: cron cafe1234 (running while crew runs)')
 $before = Hf $p
 $o = Run $p 'refresh' '' (& $agentsJson ($wt.ToUpper().Replace('\', '/')))
 $after = Hf $p
@@ -86,7 +88,7 @@ Check 'state of main: local, N ahead' ((Hf $p).Contains("## State of main (local
 Backlog $p @('- watch: cron cafe1234 (x)')
 $h1 = Hf $p; $null = Run $p 'refresh' '' (& $agentsJson $wt.Replace('\','/'))
 Check 'cron: id already present -> line untouched' ((Hf $p) -match '(?m)^- Cron job id: cafe1234\b') ''
-Backlog $p @('- watch: cron deadbeef deleted (crew empty)'); $null = Run $p 'refresh' '' (& $agentsJson $wt.Replace('\','/'))
+Backlog $p @('- watch: cron cafe1234 (x)', '- watch: cron deadbeef deleted (crew empty)'); $null = Run $p 'refresh' '' (& $agentsJson $wt.Replace('\','/'))
 Check 'cron: deleted -> none (<id> deleted)' ((Hf $p) -match '(?m)^- Cron job id: none \(deadbeef deleted\)') ''
 # herdr unavailable -> table untouched
 $c1 = Hf $p; $o = Run $p 'refresh' '' 'not json'
@@ -121,6 +123,21 @@ $o = Run $p 'decision' 'one more' ''
 Check "decision at $cnt lines: refused, exit 1, file unchanged" ($code -eq 1 -and $o -like 'refused:*prune*' -and (Hf $p) -ceq $pad) "[$o] $code $cnt"
 $o = Run $p 'refresh' '' '{"result":{"agents":[{"name":"fm-a","agent_status":"idle","tab_id":"1","cwd":"c"},{"name":"fm-c","agent_status":"idle","tab_id":"3","cwd":"c"},{"name":"fm-d","agent_status":"idle","tab_id":"4","cwd":"c"},{"name":"fm-e","agent_status":"idle","tab_id":"5","cwd":"c"},{"name":"fm-b","agent_status":"idle","tab_id":"2","cwd":"c"}]}}'
 Check 'refresh over 120 lines: not refused, WARN' ($code -eq 0 -and $o -like '*WARN*') "[$o]"
+
+# --- watch rule: only the Cron line is compared (herdr unavailable, so the crew table is left alone) ---
+function CronLine($t) { ([regex]::Match($t, '(?m)^- Cron job id:.*$')).Value }
+function SetCron($proj, $v) { [IO.File]::WriteAllText((Join-Path $proj '.firstmate\HANDOFF.md'), [regex]::Replace((Hf $proj), '(?m)^- Cron job id:.*$', ('- Cron job id: ' + $v)), $enc) }
+$p = NewProj $realCopy; SetCron $p 'cafe1234.'
+Backlog $p @('- watch: cron cafe1234 (running while crew runs)'); $null = Run $p 'refresh' '' 'not json'
+Check 'watch: same id still running -> Cron line unchanged' ((CronLine (Hf $p)) -ceq '- Cron job id: cafe1234.') (CronLine (Hf $p))
+Backlog $p @('- watch: cron cafe1234 (running while crew runs)', '- watch: cron cafe1234 deleted (crew empty)'); $null = Run $p 'refresh' '' 'not json'
+Check 'watch: same id running -> deleted: none (<id> deleted)' ((CronLine (Hf $p)) -ceq '- Cron job id: none (cafe1234 deleted).') (CronLine (Hf $p))
+$p = NewProj $realCopy; SetCron $p 'none (7246569b deleted, crew empty).'; $cl = CronLine (Hf $p)
+Backlog $p @('- watch: cron 7246569b deleted (crew empty)'); $null = Run $p 'refresh' '' 'not json'
+Check 'watch: same id both deleted -> Cron line bytes unchanged' ((CronLine (Hf $p)) -ceq $cl) (CronLine (Hf $p))
+$p = NewProj $realCopy; SetCron $p 'none (7246569b deleted, crew empty).'; $cl = CronLine (Hf $p)
+Backlog $p @('- watch: cron cafe1234 (running while crew runs)'); $null = Run $p 'refresh' '' 'not json'
+Check 'watch: file id on no backlog watch line, newest id differs -> Cron line unchanged' ((CronLine (Hf $p)) -ceq $cl) (CronLine (Hf $p))
 
 Check 'real HANDOFF.md untouched' ((Get-FileHash (Join-Path $realFm 'HANDOFF.md')).Hash -eq $realHash) ''
 Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
