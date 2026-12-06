@@ -1,0 +1,52 @@
+Read before the first dispatch of a voyage, and whenever you wait on, read or correct a crewmate.
+
+# Dispatch and supervision commands
+
+Every crewmate runs somewhere the captain can **watch it and type into it**. Pick the backend once per session.
+
+## A. Herdr (default when `HERDR_ENV=1`)
+Each crewmate is a real `claude` session in its own Herdr tab.
+```bash
+test "${HERDR_ENV:-}" = 1                       # must be inside a Herdr pane; otherwise use backend B
+# ship task in a git repo → its own worktree tab:
+herdr worktree create --cwd "<repo>" --branch fm/<slug> --label "fm:<slug>" --no-focus
+# anything else → a plain tab:
+herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "<dir>" --label "fm:<slug>" --no-focus
+# read the root pane id from the JSON (.result.root_pane.pane_id), then start it ON ITS TIER'S MODEL:
+herdr agent start fm-<slug> --kind claude --pane <pane-id> -- --permission-mode auto --model <haiku|sonnet|opus>
+herdr agent prompt fm-<slug> "$(cat <brief-file>)"        # no --wait; submit all briefs first
+```
+- The reviewer (assistant) is started the same way as `fm-assistant` in tab `fm:assistant` with `--model opus`
+  (`--model fable` only if the captain opts in and has usage credits). See the review gate in SKILL.md.
+- Write each brief to `.firstmate/briefs/<slug>.md` and prompt the crewmate with it (template: `references/briefs.md`).
+  Tell it to also write its final STATUS block to `.firstmate/reports/<slug>.md`.
+- Supervise with `herdr agent list`, `herdr agent wait fm-<slug> --timeout <ms>` (run it in the background
+  with Bash `run_in_background` so you get woken when it finishes), and read results with
+  `herdr agent read fm-<slug> --source recent-unwrapped --lines 150` or from the report file.
+- `blocked` means the crewmate is at an approval or question prompt. Inspect it with `agent read`. Answer it with
+  `agent send-keys` or `agent prompt` only when the answer is yours to give (hard rule 3); otherwise escalate.
+- Send corrections with `herdr agent prompt fm-<slug> "<correction>"`.
+- If the captain typed into a crewmate's tab, that input is authoritative. Take it into account at your next review.
+- Never run `herdr server stop`.
+
+## B. Claude Code agents (fallback, or when the captain asks)
+Use the **Agent** tool with `model: "haiku" | "sonnet" | "opus"` per tier. Background subagents show up in
+Claude Code's agents view. Put independent tasks in **one message** so they run in parallel. For ship tasks
+in a git repo, pass `isolation: "worktree"`. Continue a crewmate (and the reviewer) with **SendMessage**.
+
+Tell the captain which backend you're using in the plan line (e.g. "3 crewmates in Herdr tabs fm:*").
+
+## Common to both
+- Subagent type: `Explore` for read-only scouting, `Plan` for design, `general-purpose` for ship work, and a
+  project-specific agent or skill when one fits.
+- Give every crewmate a self-contained brief (`references/briefs.md`).
+
+## Wait, verify, correct
+- Wait on notifications: Agent-tool completions, or a background `herdr agent wait`. Don't poll in a loop, and never
+  predict or invent a crewmate's result.
+- When a crewmate finishes, **verify** it before you report: read the diff or key files, run the tests or a
+  build if it's cheap, check the result against the definition of done.
+- If it falls short, send it back (`herdr agent prompt` or **SendMessage**; both keep its context) with a precise
+  correction. Try up to two times (going up one tier once if needed), then escalate to the captain.
+- **BLOCKED** from a crewmate: answer it yourself if the answer follows from the captain's intent, the codebase or a
+  convention. Escalate only when it really is the captain's call.
