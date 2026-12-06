@@ -3,7 +3,7 @@
 #        ... [-Minutes <n>]  time limit (default haiku 20, sonnet 45, opus 60, reviewer 20; else a brief line `Time limit: <n> min`)
 #        <slug> -Extend <n>  only rewrites the limit entry: limit = minutes elapsed now + n (no herdr call)
 #        ... -Reviewer -PromptFile <path> [-Tier opus]   (slug is ignored: agent fm-assistant, tab fm:assistant, implies -Plain, no gate, no board)
-# Gate: <dir>/.firstmate/briefs/<slug>.md + reviews/<slug>.md (VERDICT: go|change) + non-placeholder "## Assistant's advice".
+# Gate: <dir>/.firstmate/briefs/<slug>.md + reviews/<slug>.md (first VERDICT line: go|change; stop refuses) + non-placeholder "## Assistant's advice".
 # Workspace: git worktree fm/<slug> (default in a git repo) or a plain tab. Prompt = short pointer to the brief's absolute path
 # (PS 5.1 native argv drops embedded quotes, so the brief text itself is never passed on the command line).
 # Refuses with one line `refused <slug>: ...` (exit 1). After the workspace exists a failure never deletes anything; it names tab/pane.
@@ -52,7 +52,10 @@ if ($Reviewer) {
     $review = Join-Path $fm "reviews\$Slug.md"
     if (-not (Test-Path -LiteralPath $brief)) { Refuse "no brief at $brief" }
     if (-not (Test-Path -LiteralPath $review)) { Refuse "no review at $review (nothing starts without review)" }
-    if (-not ((Get-Content -LiteralPath $review -Raw -Encoding UTF8) -match 'VERDICT:\s*(go|change)\b')) { Refuse 'review has no VERDICT: go or VERDICT: change' }
+    $vl = @(Get-Content -LiteralPath $review -Encoding UTF8 | Where-Object { $_ -match '^\s*VERDICT\s*:' })   # only the FIRST VERDICT line counts
+    $vm = if ($vl.Count) { [regex]::Match([string]$vl[0], '^\s*VERDICT\s*:\s*(\S+)(.*)$') } else { $null }
+    if (-not $vm -or $vm.Groups[1].Value -notmatch '^(?i)(go|change|stop)$' -or $vm.Groups[2].Value -match '^\s*[|/]') { Refuse 'review has no single VERDICT' }
+    if ($vm.Groups[1].Value -ieq 'stop') { Refuse 'review says stop' }
     $txt = Get-Content -LiteralPath $brief -Raw -Encoding UTF8
     $m = [regex]::Match($txt, "(?ms)^##\s*Assistant.s advice[^\r\n]*\r?\n(.*?)(?=^##\s|\z)")
     $adv = $m.Groups[1].Value.Trim()
