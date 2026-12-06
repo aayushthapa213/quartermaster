@@ -21,6 +21,10 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 | `references/handoff.md` | HANDOFF.md upkeep, the 35% compaction trigger, resuming after compaction or a restart. |
 | `scripts/qm-watch.ps1` | Cheap 20-minute crew watch (prints `OK` or only the problems). |
 | `scripts/qm-retire.ps1` | Retire a finished crewmate; refuses dirty worktrees. |
+| `scripts/qm-board.ps1` | Read or edit the backlog (`show`, `add`, `set`) in one line per call. |
+| `scripts/qm-lint-brief.ps1` | Structural and risk check of a brief before review (`-Final` before dispatch). |
+| `scripts/qm-dispatch.ps1` | Review-gated start of one crewmate (worktree or tab, agent, prompt, board) in one call. |
+| `scripts/qm-floor.ps1` | Mechanical shortcut scan of a crewmate's committed work; says whether a review is needed. |
 | `scripts/qm-context.ps1` | Hook: warns at 30% and 35% context, and hints at session start to read HANDOFF.md. |
 | `scripts/install-handoff.ps1` | Adds the handoff hooks and the 35% compact window to one project's `.claude/settings.json`. |
 | `guard/` | The protection guard (`protect.ps1` hook, `vault.ps1` backups, `install.ps1`, `common.ps1`). |
@@ -28,7 +32,7 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 | `templates/VISION.md` | Per-project fixed vision (what we're building, non-negotiable goals, who for, out of bounds). |
 | `references/vision.md` | How VISION.md is drafted, confirmed, protected and changed. |
 | `templates/HANDOFF.md` | Per-project handoff file (goal, decisions, crew, watch, escalations, next steps, paths). |
-| `tests/` | Scratch-dir tests for the context hook and the installer. |
+| `tests/` | Scratch-dir tests for the context hook, the installer, and the board, lint, dispatch and floor scripts. |
 | `backups/` | Dated copies of earlier `SKILL.md` versions. |
 
 ## Install
@@ -39,8 +43,8 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 
 ## How a voyage runs
 1. Intake: on a project's first voyage the captain confirms `VISION.md` once (fixed, protected, never edited afterwards). The first mate reads `.firstmate/crew.md` and the backlog, and splits the ask into ship and scout tasks.
-2. Review gate: each brief is written to `.firstmate/briefs/`, then a fresh reviewer checks it against `VISION.md`; nothing starts unreviewed.
-3. Dispatch: crewmates start in their own Herdr tabs on the cheapest model that fits, and a 20-minute watch job runs.
+2. Review gate: each brief is written to `.firstmate/briefs/` and checked by `qm-lint-brief.ps1`, then a fresh reviewer checks it against `VISION.md`; nothing starts unreviewed.
+3. Dispatch: `qm-dispatch.ps1` starts each crewmate in its own Herdr tab on the cheapest model that fits, and a 20-minute watch job runs.
 4. Supervise and verify: the first mate waits on completions, checks the work and corrects it at most twice.
 5. Retire at once: a verified crewmate is archived and closed with `qm-retire.ps1`.
 6. Report: one short block per task; real decisions go to the captain, nothing is merged or pushed without the captain's word.
@@ -51,7 +55,7 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 - Guard scripts (`guard/*.ps1`) change only on the captain's request.
 - No AI attribution anywhere: no Co-Authored-By trailer, no Generated-with line in commits, PRs or files.
 - Run PowerShell scripts with `-NoProfile -ExecutionPolicy Bypass -File`, never inside `-Command`. Hook output stays ASCII.
-- Keep `SKILL.md` small; put details in `references/`. Run `tests/test-context.ps1` and `tests/test-install.ps1` after changing the hook scripts.
+- Keep `SKILL.md` small; put details in `references/`. Run `tests/test-context.ps1` and `tests/test-install.ps1` after changing the hook scripts. Run `tests/test-board.ps1`, `tests/test-lint-brief.ps1`, `tests/test-dispatch.ps1` and `tests/test-floor.ps1` after changing their scripts.
 
 ## Credits
 Adapted from github.com/kunchenguid/firstmate (MIT); work-style rules inspired by github.com/DietrichGebert/ponytail (MIT).

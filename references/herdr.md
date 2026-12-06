@@ -6,15 +6,24 @@ Every crewmate runs somewhere the captain can **watch it and type into it**. Pic
 
 ## A. Herdr (default when `HERDR_ENV=1`)
 Each crewmate is a real `claude` session in its own Herdr tab.
+
+**Fast path (use first):**
+`powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-dispatch.ps1 <slug> -Tier <haiku|sonnet|opus> -Project <dir> [-Plain]`
+does the worktree or tab, start, trust prompt, brief pointer prompt and poll in one call. It also runs `qm-board set <slug> running`, so do not update the board again.
+It refuses until the brief has a review (`VERDICT: go` or `VERDICT: change`) and a non-empty Assistant's advice. `-DryRun` prints the steps and starts nothing.
+Reviewer: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-dispatch.ps1 assistant -Reviewer -PromptFile <file> -Project <dir>` (Tier defaults to opus; no gate, no board).
+If `herdr agent start` fails on the folder-trust dialog, `herdr agent send-keys fm-<slug> down enter` picks "Yes, I trust this folder".
+
+**Manual fallback** (the same steps by hand, only when qm-dispatch cannot run):
 ```bash
 test "${HERDR_ENV:-}" = 1                       # must be inside a Herdr pane; otherwise use backend B
 # ship task in a git repo → its own worktree tab:
-herdr worktree create --cwd "<repo>" --branch fm/<slug> --label "fm:<slug>" --no-focus
+herdr worktree create --cwd "<repo>" --branch fm/<slug> --label "fm:<slug>" --no-focus --trust-repository
 # anything else → a plain tab:
 herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "<dir>" --label "fm:<slug>" --no-focus
 # read the root pane id from the JSON (.result.root_pane.pane_id), then start it ON ITS TIER'S MODEL:
 herdr agent start fm-<slug> --kind claude --pane <pane-id> -- --permission-mode auto --model <haiku|sonnet|opus>
-herdr agent prompt fm-<slug> "$(cat <brief-file>)"        # no --wait; submit all briefs first
+herdr agent prompt fm-<slug> "Read your brief at <abs path> and follow it."   # no --wait; submit all briefs first
 ```
 - The reviewer (assistant) is a fresh session per batch of briefs, started the same way as `fm-assistant` in tab `fm:assistant` with `--model opus`, and closed (`herdr tab close`) after the batch
   (`--model fable` only if the captain opts in and has usage credits). See the review gate in SKILL.md.

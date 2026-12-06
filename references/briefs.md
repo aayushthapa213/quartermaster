@@ -31,6 +31,19 @@ Vision: VISION.md (read it if the task touches goals). Brief conflicts with VISI
 
 The guard scans whole command text, so write briefs that quote dangerous commands with the Write tool, not a shell heredoc.
 
+## Checks (first mate runs these)
+Run from the first mate's shell; `<skill>` is the skill folder, `<dir>` the project.
+- Before the review gate: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-lint-brief.ps1 <slug> -Project <dir>`.
+  Fix every `LINT:` line. `RISK:` lines go to the reviewer. A clean brief prints `ok`.
+- Before dispatch: the same command with `-Final` added (also requires a filled Assistant's advice).
+- After a ship crewmate commits: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-floor.ps1 <slug> -Project <dir> -Base main`.
+  It scans `main...fm/<slug>`, so run it only after the commit. Treat `FLOOR:` lines or `review: needed` as reasons for a result review.
+- Backlog edits, one line each (`<dir>/.firstmate/backlog.md`):
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-board.ps1 show -Project <dir>`
+  - `... qm-board.ps1 add <slug> -Status <s> [-Who <text>] [-Note <text>] -Project <dir>`
+  - `... qm-board.ps1 set <slug> <status> [-Who <text>] [-Note <text>] -Project <dir>`
+  - Statuses: queued, in-review, running, blocked-on-captain, done, done (retired), failed, cancelled.
+
 ## Report file (`.firstmate/reports/<slug>.md`)
 ```
 STATUS: done | blocked | failed
