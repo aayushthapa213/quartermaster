@@ -1,0 +1,56 @@
+# Tests for qm-lint-brief.ps1. Scratch dir under TEMP only. Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-lint-brief.ps1
+$ErrorActionPreference = 'Stop'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$script = Join-Path (Split-Path -Parent $here) 'scripts\qm-lint-brief.ps1'
+$root = Join-Path ([IO.Path]::GetTempPath()) ('qmlint-' + [guid]::NewGuid().ToString('N'))
+$proj = Join-Path $root 'proj'
+New-Item -ItemType Directory -Force "$proj\.firstmate\briefs" | Out-Null
+Set-Content "$proj\.firstmate\crew.md" @('# Crew', '## Protected files', '- SKILL.md (approved)', '- guard/*.ps1', '- templates/crew.md', '', '## Decisions', '- x') -Encoding ASCII
+$fail = 0; $n = 0; $lastExit = 0
+function Run([string[]]$a) {
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $script @a -Project $proj
+    $script:lastExit = $LASTEXITCODE
+    return (@($o) -join "`n").Trim()
+}
+function Check($name, $ok) { $script:n++; if ($ok) { Write-Host "ok   $name" } else { $script:fail++; Write-Host "FAIL $name (exit $lastExit)" } }
+function Brief($slug, $spec, $dod, $adv, $rules, $ctx) {
+    $t = "# Brief: $slug`n## Captain's intent`nVision: VISION.md`nMake it cheaper.`n"
+    if ($null -ne $spec) { $t += "## Spec`n$spec`n" }
+    $t += "## Context`n$ctx`n## Assistant's advice`n$adv`n## Definition of done`n$dod`n## Rules`n$rules`n"
+    [IO.File]::WriteAllText("$proj\.firstmate\briefs\$slug.md", $t, (New-Object Text.UTF8Encoding $false))
+}
+$okRules = 'Never edit a protected file: SKILL.md, guard/*.ps1. No AI attribution. Do not merge, push, delete.'
+$dod3 = "- one`n- two`n- three"
+
+Brief 'clean' "Build x.`n### Sub`nDetails." $dod3 '(filled after review)' $okRules 'See merge-plan.md and fm/p2-dispatch-floor; force-push is not used.'
+$r = Run @('clean'); Check 'clean brief -> ok' ($r -eq "ok`nreview: optional" -and $lastExit -eq 0)
+Check 'rules naming SKILL.md/delete do not flag' ($r -notmatch 'RISK')
+$r = Run @("$proj\.firstmate\briefs\clean.md"); Check 'path form works' ($r -eq "ok`nreview: optional")
+Brief 'del' 'Please delete the old cache.' $dod3 'x' $okRules 'c'
+$r = Run @('del'); Check 'delete -> RISK + needed' ($r -match "RISK: scope word 'delete'" -and $r -match 'review: needed$' -and $lastExit -eq 0)
+Brief 'prot' 'Edit SKILL.md to add a line.' $dod3 'x' $okRules 'c'
+$r = Run @('prot'); Check 'SKILL.md named -> RISK' ($r -match 'RISK: protected path SKILL.md' -and $r -match 'review: needed$')
+Brief 'glob' 'Touch guard/vault.ps1 carefully.' $dod3 'x' $okRules 'c'
+$r = Run @('glob'); Check 'glob guard/*.ps1 matches guard\vault.ps1' ($r -match 'RISK: protected path guard/\*\.ps1')
+Brief 'vis' 'Update VISION.md text.' $dod3 'x' $okRules 'c'
+$r = Run @('vis'); Check 'VISION.md in spec -> RISK' ($r -match 'RISK: protected path VISION.md')
+Brief 'hyph' 'Read merge-plan.md and drop-in.' $dod3 'x' $okRules 'c'
+$r = Run @('hyph'); Check 'hyphenated words are not scope words' ($r -eq "ok`nreview: optional")
+Brief 'ctx' 'Build x.' $dod3 'x' $okRules 'Reports say merge and delete happened earlier.'
+$r = Run @('ctx'); Check 'scope word in Context -> RISK' ($r -match "scope word 'merge'")
+Brief 'dod8' 'Build x.' ((1..8 | ForEach-Object { "$_. item $_" }) -join "`n") 'x' $okRules 'c'
+$r = Run @('dod8'); Check 'DoD with 8 items -> LINT, exit 1' ($r -match 'LINT: definition of done has 8 items \(max 6\)' -and $lastExit -eq 1)
+Brief 'noapp' 'Build x.' $dod3 'x' 'Be nice. protected files stay.' 'c'
+$r = Run @('noapp'); Check 'rules without attribution -> LINT' ($r -match "LINT: Rules do not mention 'AI attribution'" -and $lastExit -eq 1)
+Brief 'nospec' $null $dod3 'x' $okRules 'c'
+$r = Run @('nospec'); Check 'missing Spec -> LINT, exit 1' ($r -match "LINT: missing section '## Spec'" -and $lastExit -eq 1)
+Brief 'emptyspec' '(fill me)' $dod3 'x' $okRules 'c'
+$r = Run @('emptyspec'); Check 'placeholder Spec counts empty' ($r -match "LINT: section 'Spec' is empty" -and $lastExit -eq 1)
+Brief 'noadv' 'Build x.' $dod3 '(filled after review)' $okRules 'c'
+$r = Run @('noadv', '-Final'); Check '-Final with empty advice -> LINT' ($r -match "LINT: Assistant's advice is empty" -and $lastExit -eq 1)
+$r = Run @('noadv'); Check 'without -Final empty advice ok' ($r -match '^ok' -and $lastExit -eq 0)
+$r = Run @('nonexistent'); Check 'missing brief -> LINT, exit 1' ($r -match '^LINT: brief not found' -and $lastExit -eq 1)
+Check 'output never names the skill' ((Run @('del')) + (Run @('nospec')) -notmatch '(?i)quartermaster')
+Remove-Item -Recurse -Force $root
+Write-Host "$($n - $fail)/$n passed"
+if ($fail) { exit 1 }
