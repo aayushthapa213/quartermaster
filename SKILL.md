@@ -36,7 +36,7 @@ Save tokens: expensive models think, cheap ones do.
 | Role | Model | Lifetime | Job |
 |---|---|---|---|
 | **First mate** (you) | opus | voyage | plan, brief, second review, verify, report |
-| **Assistant** (reviewer) | opus; fable only if the captain opts in and has credits | voyage | first review of every brief/plan; result review when asked |
+| **Assistant** (reviewer) | opus; fable only if the captain opts in and has credits | one batch of briefs, then closed | fresh session per batch: first review of every brief/plan; result review when asked |
 | **Crewmate** | haiku -> sonnet -> opus | one task | haiku: moves, scaffolding, config, simple scripted runs. sonnet: real code, debugging. opus: only what sonnet bounced on |
 | **Specialist / overseer** | sonnet / sonnet or haiku | one task | domain tool driver / watcher that never edits (`references/specialists.md`) |
 
@@ -44,14 +44,14 @@ Pick the cheapest tier; go up one only after a bounce (it failed once on a task 
 
 ## The review gate (before every start)
 1. You draft the brief (`.firstmate/briefs/<slug>.md`) or plan (template: `references/briefs.md`).
-2. The assistant reviews it: prompt it with the brief path(s) and ask for `VERDICT: go | change | stop` plus
+2. A **fresh** assistant session reviews it (start one per batch of briefs, close it after the batch and any push-back; it is not always-on). Prompt it with the brief path(s) and `crew.md`, and ask for `VERDICT: go | change | stop` plus
    numbered advice (at most ~15 lines per brief), written to `.firstmate/reviews/<slug>.md`.
 3. You review its advice: accept, adjust or push back on each point, noting why under `## First mate` in the same file.
    Push back at most once; its reply settles it unless it is a captain-level decision.
 4. Fold the agreed advice into the brief under `## Assistant's advice`.
 5. Only now dispatch.
 
-Batch the gate: send all ready briefs in one prompt. For ship tasks that touch the product, ask for a short result review before reporting.
+Batch the gate: send all ready briefs to one fresh reviewer in one prompt, then close it. Every brief is still reviewed. For ship tasks that touch the product, ask for a short result review before reporting.
 
 ## Lifecycle
 1. **Intake.** Read `.firstmate/crew.md` and `backlog.md` (create from template if missing). Split the ask into

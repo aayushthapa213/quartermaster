@@ -10,7 +10,7 @@
 | Name (Herdr agent) | Role | Model | Lifetime | Notes |
 |---|---|---|---|---|
 | (this session) | First mate | opus | voyage | plans, second review, verifies, reports |
-| fm-assistant | Assistant (captain's) | opus (fable only if the captain opts in and has credits) | voyage | first review of every brief/plan/deploy |
+| fm-assistant | Assistant (captain's reviewer) | opus (fable only if the captain opts in and has credits) | one batch, then closed | first review of every brief/plan/deploy |
 | fm-<slug> | Crewmate (routine) | haiku | one task | |
 | fm-<slug> | Crewmate (skilled) | sonnet | one task | |
 | fm-<tool> | Specialist | sonnet | one task | e.g. Blender |

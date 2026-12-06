@@ -16,7 +16,7 @@ herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "<dir>" --label "fm:<sl
 herdr agent start fm-<slug> --kind claude --pane <pane-id> -- --permission-mode auto --model <haiku|sonnet|opus>
 herdr agent prompt fm-<slug> "$(cat <brief-file>)"        # no --wait; submit all briefs first
 ```
-- The reviewer (assistant) is started the same way as `fm-assistant` in tab `fm:assistant` with `--model opus`
+- The reviewer (assistant) is a fresh session per batch of briefs, started the same way as `fm-assistant` in tab `fm:assistant` with `--model opus`, and closed (`herdr tab close`) after the batch
   (`--model fable` only if the captain opts in and has usage credits). See the review gate in SKILL.md.
 - Write each brief to `.firstmate/briefs/<slug>.md` and prompt the crewmate with it (template: `references/briefs.md`).
   Tell it to also write its final STATUS block to `.firstmate/reports/<slug>.md`.

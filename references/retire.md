@@ -19,4 +19,4 @@ When the last crewmate retires, cancel the watch (CronDelete / stop the loop).
 
 ## Stow (wrap up)
 Finish or retire the running crewmates (saving their data), cancel the watch, update the backlog, give a final report.
-Retire the assistant last.
+The reviewer is already closed after each batch; close any still open.
