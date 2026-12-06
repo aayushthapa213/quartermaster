@@ -32,7 +32,8 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 | `templates/VISION.md` | Per-project fixed vision (what we're building, non-negotiable goals, who for, out of bounds). |
 | `references/vision.md` | How VISION.md is drafted, confirmed, protected and changed. |
 | `templates/HANDOFF.md` | Per-project handoff file (goal, decisions, crew, watch, escalations, next steps, paths). |
-| `tests/` | Scratch-dir tests for the context hook, the installer, and the board, lint, dispatch and floor scripts. |
+| `scripts/qm-handoff.ps1` | `refresh` rewrites the mechanical parts of HANDOFF.md (stamp, Crew, Watch id, State of main); `decision "<text>"` adds a dated decision (refuses past 120 lines). |
+| `tests/` | Scratch-dir tests for the context hook, the installer, and the board, lint, dispatch, floor and handoff scripts. |
 | `backups/` | Dated copies of earlier `SKILL.md` versions. |
 
 ## Install
@@ -55,7 +56,7 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 - Guard scripts (`guard/*.ps1`) change only on the captain's request.
 - No AI attribution anywhere: no Co-Authored-By trailer, no Generated-with line in commits, PRs or files.
 - Run PowerShell scripts with `-NoProfile -ExecutionPolicy Bypass -File`, never inside `-Command`. Hook output stays ASCII.
-- Keep `SKILL.md` small; put details in `references/`. Run `tests/test-context.ps1` and `tests/test-install.ps1` after changing the hook scripts. Run `tests/test-board.ps1`, `tests/test-lint-brief.ps1`, `tests/test-dispatch.ps1` and `tests/test-floor.ps1` after changing their scripts.
+- Keep `SKILL.md` small; put details in `references/`. Run `tests/test-context.ps1` and `tests/test-install.ps1` after changing the hook scripts. Run `tests/test-board.ps1`, `tests/test-lint-brief.ps1`, `tests/test-dispatch.ps1`, `tests/test-floor.ps1` and `tests/test-handoff.ps1` after changing their scripts.
 
 ## Credits
 Adapted from github.com/kunchenguid/firstmate (MIT); work-style rules inspired by github.com/DietrichGebert/ponytail (MIT).

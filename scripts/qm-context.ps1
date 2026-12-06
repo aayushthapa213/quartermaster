@@ -3,11 +3,12 @@
 #   default mode: reads the tail of transcript_path, finds the newest main-chain assistant usage
 #     (input + cache_creation + cache_read tokens), divides by the context window and prints, once per
 #     threshold crossing, one JSON line with hookSpecificOutput.additionalContext. Prints nothing below 30%.
+#     On a new 30% crossing it also starts qm-handoff.ps1 refresh detached (hidden, not awaited; -HandoffScript overrides it for tests).
 #   -Session: SessionStart hint. If .firstmate/HANDOFF.md exists, prints one plain-text line (stdout is
 #     added as context for SessionStart). Never prints file contents.
 # Window source, first match wins: "Context window: <n>" line in <project>/.firstmate/crew.md, -Window, 1000000.
 # Output is ASCII only (PS 5.1 stdout uses the OEM code page).
-param([int]$Window = 0, [switch]$Session, [string]$Project = '')
+param([int]$Window = 0, [switch]$Session, [string]$Project = '', [string]$HandoffScript = '')
 $ErrorActionPreference = 'Stop'
 try {
     $raw = [Console]::In.ReadToEnd()
@@ -67,7 +68,17 @@ try {
     if ($level -le $last -or $level -eq 0) { exit 0 }
 
     if ($level -ge 35) { $msg = 'Context 35%+: HANDOFF.md must be current; compact now (or the auto-compact will)' }
-    else { $msg = "Context ${pct}%: refresh .firstmate/HANDOFF.md now" }
+    else {
+        $msg = "Context ${pct}%: refresh .firstmate/HANDOFF.md now"
+        if (Test-Path -LiteralPath (Join-Path $fm 'HANDOFF.md') -PathType Leaf) {
+            # detached: the hook timeout is 5 s and .ctx-state is already written; a failure must never block
+            try {
+                $hs = $HandoffScript; if (-not $hs) { $hs = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'qm-handoff.ps1' }
+                $null = Start-Process -FilePath powershell -WindowStyle Hidden -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $hs + '"'),'refresh','-Project',('"' + $Project + '"'))
+                $msg += '. Mechanical sections refreshing; update Decisions / Next steps by hand.'
+            } catch { }
+        }
+    }
     $ev = 'UserPromptSubmit'
     if ($in.hook_event_name) { $ev = [string]$in.hook_event_name }
     $out = @{ hookSpecificOutput = @{ hookEventName = $ev; additionalContext = $msg } }

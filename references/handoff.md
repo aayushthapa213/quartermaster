@@ -5,7 +5,10 @@ Read when you refresh HANDOFF.md, after a compaction or restart, or when a conte
 `.firstmate/HANDOFF.md` (template: `templates/HANDOFF.md`, max 120 lines) is the first mate's memory on disk. Compaction can hit mid-task and usage limits can end a session, so the file must always be current.
 
 ## When to update
-At every milestone: dispatch, verify, retire, escalation, captain decision. Edit only the sections that changed (do not rewrite the whole file each time; output tokens are the first mate's biggest cost). Also refresh it when a hook line says `Context 3x%: refresh .firstmate/HANDOFF.md now`.
+At every milestone: dispatch, verify, retire, escalation, captain decision. Edit only the sections that changed (do not rewrite the whole file each time; output tokens are the first mate's biggest cost). Also refresh it when a hook line says `Context 3x%: refresh .firstmate/HANDOFF.md now` (the hook already starts `qm-handoff.ps1 refresh` itself).
+- After dispatch or retire run `qm-handoff.ps1 refresh -Project <dir>` instead of hand-editing Crew, Watch and State of main (it rewrites only the stamp, Crew rows, a new backlog cron id, and the State of main parentheses).
+- Record decisions with `qm-handoff.ps1 decision "<text>" -Project <dir>`; it refuses past 120 lines, then prune.
+- Hand-edit only Goal, Open escalations, Next 3 steps and Lessons.
 
 ## What it holds
 Goal, decisions, crew roster (state, tab, branch, model), the watch cron job id, open escalations, next 3 steps, paths to briefs/reviews/reports. Details live in those files, not here.
