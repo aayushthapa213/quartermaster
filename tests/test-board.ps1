@@ -70,6 +70,27 @@ $many = "# Backlog`n" + ((1..20 | ForEach-Object { "- [running] t$_${S}w`n" }) -
 $p = Proj $many
 $sh = Run @('show', '-Project', $p); $shl = @($sh -split "`n")
 Check 'show caps at 15 with +N more' ($shl.Count -eq 15 -and $shl[-1] -eq '+7 more' -and $shl[0] -eq '21 tasks: 20 running, 1 done')
+# mixed endings: every existing line keeps its own terminator
+$mixed = "# Backlog`n- [queued] a${S}w`r`n- [done] b${S}w`n- [running] c${S}w`n"
+$p = Proj $mixed
+$null = Run @('add', 'z', '-Status', 'queued', '-Project', $p)
+Check 'mixed: add keeps every original byte, new line takes last terminator (LF)' ((Bl $p) -ceq ($mixed + "- [queued] z`n"))
+$p = Proj $mixed
+$null = Run @('set', 'b', 'running', '-Project', $p)
+Check 'mixed: set on LF line changes only that text' ((Bl $p) -ceq "# Backlog`n- [queued] a${S}w`r`n- [running] b${S}w`n- [running] c${S}w`n")
+$p = Proj $mixed
+$null = Run @('set', 'a', 'running', '-Project', $p)
+Check 'mixed: set on CRLF line keeps CRLF' ((Bl $p) -ceq "# Backlog`n- [running] a${S}w`r`n- [done] b${S}w`n- [running] c${S}w`n")
+# unterminated last line: add gives it the new ending and leaves the new line unterminated
+$p = Proj "# Backlog`n- [queued] a${S}w"
+$null = Run @('add', 'z', '-Status', 'queued', '-Project', $p)
+Check 'LF, no trailing newline: old last line gets LF, new line unterminated' ((Bl $p) -ceq "# Backlog`n- [queued] a${S}w`n- [queued] z")
+$p = Proj "# Backlog`r`n- [queued] a${S}w`r`n"
+$null = Run @('add', 'z', '-Status', 'queued', '-Project', $p)
+Check 'CRLF-only: new line is CRLF' ((Bl $p) -ceq "# Backlog`r`n- [queued] a${S}w`r`n- [queued] z`r`n")
+$p = Proj "# Backlog`r`n- [queued] a${S}w"
+$null = Run @('add', 'z', '-Status', 'queued', '-Project', $p)
+Check 'CRLF, no trailing newline: old last line gets CRLF, new line unterminated' ((Bl $p) -ceq "# Backlog`r`n- [queued] a${S}w`r`n- [queued] z")
 Remove-Item -Recurse -Force $root
 Write-Host "$($n - $fail)/$n passed"
 if ($fail) { exit 1 }
