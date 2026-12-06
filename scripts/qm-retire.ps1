@@ -9,14 +9,14 @@ function Refuse($m) { Write-Output "refused $Slug`: $m"; exit 1 }
 $fm = Join-Path $Project '.firstmate'
 $report = Join-Path $fm "reports\$Slug.md"
 if (-not (Test-Path -LiteralPath $report)) { Refuse "no report at $report" }
-$isDone = @(Get-Content -LiteralPath $report | Where-Object { $_ -match '^\W*STATUS\W*:?\W*done\W*$' }).Count -gt 0
+$isDone = @(Get-Content -LiteralPath $report -Encoding UTF8 | Where-Object { $_ -match '^\W*STATUS\W*:?\W*done\W*$' }).Count -gt 0
 if (-not $isDone -and -not $Force) { Refuse 'report STATUS is not done (use -Force once the captain has seen it)' }
 
 # backlog: exactly one "- [" line mentioning the slug
 $backlog = Join-Path $fm 'backlog.md'
 if (-not (Test-Path -LiteralPath $backlog)) { Refuse 'no backlog.md' }
 $pat = '(?<![\w-])' + [regex]::Escape($Slug) + '(?![\w-])'
-$blLines = @(Get-Content -LiteralPath $backlog)
+$blLines = @(Get-Content -LiteralPath $backlog -Encoding UTF8)
 $hits = @(0..($blLines.Count - 1) | Where-Object { $blLines[$_] -match '^- \[' -and $blLines[$_] -match $pat })
 if ($hits.Count -ne 1) { Refuse "$($hits.Count) backlog lines match (need exactly 1)" }
 
@@ -77,5 +77,5 @@ if ($agent) { & herdr tab close $agent.tab_id | Out-Null; if ($LASTEXITCODE -ne 
 if ($wt) { & git -C $Project worktree remove $wt | Out-Null; if ($LASTEXITCODE -ne 0) { Refuse "git worktree remove failed for $wt (archive saved, tab closed)" } }
 Copy-Item -LiteralPath $backlog -Destination "$backlog.bak" -Force
 $blLines[$hits[0]] = $blLines[$hits[0]] -replace '^- \[[^\]]*\]', '- [done (retired)]'
-$blLines | Set-Content -LiteralPath $backlog -Encoding utf8
+[IO.File]::WriteAllLines($backlog, [string[]]$blLines, (New-Object Text.UTF8Encoding($false)))
 Write-Output "retired $Slug`: $n files archived, $(if ($agent) { "tab closed" } else { "no tab" })$(if ($wt) { ', worktree removed' })"
