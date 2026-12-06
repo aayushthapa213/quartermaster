@@ -55,20 +55,35 @@ $bf = Join-Path $dir ".firstmate\briefs\$Slug.md"
 if (Test-Path -LiteralPath $bf) {
     $txt = Get-Content -LiteralPath $bf -Raw -Encoding UTF8
     $named = @()
-    foreach ($m in [regex]::Matches($txt, '[^\s`"''()<>,;|]*[\\/][^\s`"''()<>,;|]*\.[A-Za-z0-9]+|`[^`\s]+\.[A-Za-z0-9]+`')) {
-        $p = $m.Value.Trim('`', '.', ':', ')', '*').Replace('\', '/')
-        if ($p -match '(?i)^\$env:|temp/|^https?:|\.firstmate/') { continue }
-        $root = $dir.Replace('\', '/').TrimEnd('/') + '/'
-        if ($p.StartsWith($root, 'OrdinalIgnoreCase')) { $p = $p.Substring($root.Length) }
-        $p = $p.TrimStart('/').TrimStart('.', '/')
-        if ($p -match '^[A-Za-z]:') { continue }
-        if ($p) { $named += $p }
+    $tld = '(?i)\.(com|org|net|io|dev|ai|app|co)$'   # domains only: never add real file extensions (.sh .py .md .ps1 ...)
+    $root = $dir.Replace('\', '/').TrimEnd('/') + '/'
+    foreach ($line in ($txt -split "`r?`n")) {
+        if ($line -imatch "out of scope|never|do not|don't|not touch|read only|read-only|nothing else") { continue }   # same negation rule as qm-lint-brief
+        $cand = @()
+        foreach ($m in [regex]::Matches($line, '[^\s`"''()<>,;|]*[\\/][^\s`"''()<>,;|]*\.[A-Za-z0-9]+|`[^`\s]+\.[A-Za-z0-9]+`')) {
+            $cand += $m.Value.Trim('`', '.', ':', ')', '*').Replace('\', '/')
+        }
+        # bare names (no slash): plain words like README.md or qm-floor.ps1, matched by leaf name in any folder
+        foreach ($w in ($line -split '[\s`"''()<>,;|]+')) {
+            $w = $w.Trim('.', ':', '*', '!', '?')
+            if ($w -match '[\\/$\[\]@=]|::|://') { continue }
+            if ($w -notmatch '^[\w.-]*[A-Za-z][\w-]*\.[A-Za-z][A-Za-z0-9]{1,4}$') { continue }
+            if ($w -match $tld -or $w -cmatch '^[A-Z][a-z]+\.js$') { continue }   # github.com, Node.js
+            $cand += $w
+        }
+        foreach ($p in $cand) {
+            if ($p -match '(?i)^\$env:|temp/|^https?:|\.firstmate/') { continue }
+            if ($p.StartsWith($root, 'OrdinalIgnoreCase')) { $p = $p.Substring($root.Length) }
+            $p = $p.TrimStart('/').TrimStart('.', '/')
+            if ($p -match '^[A-Za-z]:') { continue }
+            if ($p) { $named += $p }
+        }
     }
     $named = @($named | Select-Object -Unique)
     if ($named.Count -gt 0) {
         foreach ($f in ($changed | Select-Object -Unique)) {
             $ok = $false
-            foreach ($n in $named) { if ($f -ieq $n -or $f.StartsWith($n.TrimEnd('/') + '/', 'OrdinalIgnoreCase')) { $ok = $true; break } }
+            foreach ($n in $named) { if ($f -ieq $n -or ($n -notlike '*/*' -and ($f -split '/')[-1] -ieq $n) -or $f.StartsWith($n.TrimEnd('/') + '/', 'OrdinalIgnoreCase')) { $ok = $true; break } }
             if (-not $ok) { Add "$f not named in the brief" }
         }
     }

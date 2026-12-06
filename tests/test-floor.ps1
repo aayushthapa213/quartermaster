@@ -50,6 +50,27 @@ W "$d\many.js" $sb.ToString(); G $d add -A; G $d commit -qm many
 $r = Run 'many' $d
 Check 'cap: 20 lines then +5 more' (@($r -split "`n" | Where-Object { $_ -like 'FLOOR:*' }).Count -eq 20 -and $r -match '(?m)^\+5 more$') $r
 
+
+# bare filenames in the brief
+G $d checkout -q -b fm/bare main
+W "$d\README.md" "r`n"; W "$d\scripts\qm-floor.ps1" "x`n"; G $d add -A; G $d commit -qm bare
+W "$d\.firstmate\briefs\bare.md" "Update README.md and qm-floor.ps1 please. Uses PS 5.1 on github.com.`n"
+$r = Run 'bare' $d
+Check 'bare: README.md named (root) -> no FLOOR' ($r -eq "clean`nreview: optional") $r
+G $d checkout -q -b fm/bare2 main
+W "$d\docs\other.md" "o`n"; G $d add -A; G $d commit -qm bare2
+W "$d\.firstmate\briefs\bare2.md" "Update README.md only.`n"
+$r = Run 'bare2' $d
+Check 'bare: README.md named, docs/other.md changed -> flagged' ($r -match 'FLOOR: docs/other\.md not named in the brief') $r
+W "$d\.firstmate\briefs\bare2.md" "Version PS 5.1, see v1.2 on github.com and github.com/DietrichGebert/ponytail for notes.`n"
+$r = Run 'bare2' $d; Check 'bare: 5.1 / v1.2 / github.com not files -> check skipped' ($r -notmatch 'not named in the brief') $r
+W "$d\.firstmate\briefs\bare2.md" "No paths here, e.g. Node.js and `$x.Count and `$m.Value work.`n"
+$r = Run 'bare2' $d; Check 'bare: e.g. Node.js $x.Count prose -> check skipped' ($r -notmatch 'not named in the brief') $r
+G $d checkout -q -b fm/bare3 main
+W "$d\README.md" "r2`n"; G $d add -A; G $d commit -qm bare3
+W "$d\.firstmate\briefs\bare3.md" "Edit ``src/app.ps1``.`nOut of scope: README.md`n"
+$r = Run 'bare3' $d; Check 'bare: Out of scope README.md + README.md change -> flagged' ($r -match 'FLOOR: README\.md not named in the brief') $r
+
 # clean branch
 G $d checkout -q -b fm/ok main
 W "$d\src\new.ps1" "Write-Output 'fine'`n"; G $d add -A; G $d commit -qm fine
