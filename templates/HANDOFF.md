@@ -1,4 +1,5 @@
 # HANDOFF - <project> (updated <YYYY-MM-DD HH:MM>)
+Vision (fixed, read first): VISION.md
 
 > Copy to `<project>/.firstmate/HANDOFF.md`. Max 120 lines. A new first-mate session must be able to carry on from this file alone.
 > Edit only the sections that changed. Keep it facts, no narrative.

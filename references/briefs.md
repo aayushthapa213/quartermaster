@@ -8,6 +8,7 @@ Briefs say "the first mate" and ".firstmate/", and never name this skill or its 
 ```
 ## Captain's intent
 <the captain's ask in their words, plus any boundary they set; don't widen it>
+Vision: VISION.md (read it if the task touches goals). Brief conflicts with VISION.md = stop.
 ## Spec
 <exactly what to build or find; what is out of scope>
 ## Context
