@@ -53,7 +53,7 @@ foreach ($c in $ours) {
     if ($p -and $p -notmatch '[$%]' -and -not (Test-Path -LiteralPath $p)) { Info "hook path missing: $p" }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $dir '.firstmate\guard\protect.ps1') -PathType Leaf)) { Info 'guard not installed (offer guard/install.ps1)' }
-foreach ($f in 'VISION.md', '.firstmate\crew.md', 'HANDOFF.md') {
+foreach ($f in 'VISION.md', '.firstmate\crew.md', '.firstmate\HANDOFF.md') {
     if (-not (Test-Path -LiteralPath (Join-Path $dir $f))) { Info ('first voyage: ' + ($f.Replace('\', '/')) + ' will be created at intake') }
 }
 if ($git) { $b = (Nx git ("-C", $dir, "branch", "--show-current")).Trim(); if (-not $b) { $b = '(detached)' }; Info "branch: $b" }

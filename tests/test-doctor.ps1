@@ -38,7 +38,7 @@ function NewProj([bool]$git = $true) {
         & git -C $p init -q 2>$null | Out-Null
         Add-Content -LiteralPath "$p\.git\info\exclude" -Value '.firstmate/'
     }
-    W "$p\VISION.md" 'v'; W "$p\HANDOFF.md" 'h'
+    W "$p\VISION.md" 'v'; W "$p\.firstmate\HANDOFF.md" 'h'
     W "$p\.firstmate\crew.md" "# crew`n## Protected files`n- SKILL.md`n"
     W "$p\.firstmate\guard\protect.ps1" '# guard'
     W "$p\.claude\settings.json" (Hooks $ctxPs1)
@@ -104,6 +104,12 @@ $p = NewProj; Remove-Item "$p\VISION.md"; Remove-Item "$p\.firstmate\guard" -Rec
 $r = Run $p '1'
 Check 'no VISION.md: INFO first voyage' ($rc -eq 0 -and $r -match 'INFO: first voyage: VISION\.md') "rc=$rc [$r]"
 Check 'no guard: INFO guard not installed' ($r -match 'INFO: guard not installed') $r
+
+$r = Run (NewProj) '1'
+Check '.firstmate/HANDOFF.md present: no HANDOFF first-voyage INFO' ($r -notmatch 'first voyage: .*HANDOFF\.md') $r
+$p = NewProj; Remove-Item "$p\.firstmate\HANDOFF.md"
+$r = Run $p '1'
+Check '.firstmate/HANDOFF.md absent: INFO first voyage' ($r -match 'INFO: first voyage: \.firstmate/HANDOFF\.md') $r
 
 Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host "$($n - $fail)/$n passed"
