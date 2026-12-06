@@ -1,7 +1,7 @@
 # qm-watch.ps1 - cheap 20-minute watch (run by a cron job). Prints "OK" (exit 0) or one line per problem (exit 1).
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qm-watch.ps1 -Project <dir>
 # -AgentJson: JSON string or file path replacing `herdr agent list` (for tests).
-param([string]$Project = '.', [string]$AgentJson, [int]$WorkingMinutes = 30)
+param([string]$Project = '.', [string]$AgentJson, [int]$WorkingMinutes = 40)
 $ErrorActionPreference = 'Stop'
 $lines = New-Object System.Collections.Generic.List[string]
 $info = New-Object System.Collections.Generic.List[string]
@@ -35,6 +35,11 @@ if ($null -ne $agents) {
     $next = [ordered]@{}
     foreach ($a in $agents) {
         if ($a.agent_status -eq 'blocked') { $lines.Add("$($a.name) is blocked") }
+        if ($a.agent_status -in 'idle','done') {   # (d) finished and reported: should be retired
+            $slug = $a.name.Substring(3)
+            $rep = Join-Path $fmDir "reports\$slug.md"
+            if ((Test-Path -LiteralPath $rep) -and @(Get-Content -LiteralPath $rep | Where-Object { $_ -match '^\W*STATUS\W*:?\W*done\W*$' }).Count -gt 0) { $lines.Add("retire me: $slug") }
+        }
         if ($a.agent_status -eq 'working') {
             $since = $now
             if ($seen.ContainsKey($a.name)) { $since = $seen[$a.name] }
