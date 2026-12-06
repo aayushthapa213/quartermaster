@@ -34,13 +34,20 @@ if ($body.ContainsKey('Rules')) {
     if ($r -notmatch '(?i)AI attribution|Co-Authored-By') { $out += "LINT: Rules do not mention 'AI attribution'" }
 }
 
-# risk scan text = everything except the Rules section and the template's "Vision: VISION.md" line
+# risk scan text = every section EXCEPT Captain's intent, Context, Assistant's advice and Rules (they quote, explain and forbid),
+# so a section with a non-standard heading ("## Steps") is still scanned. Lines before the first "## " (title, or a brief with no headings) are scanned.
+# Negation: a clause (split at ';' or '. ') holding a negation word is dropped; other clauses of the same line are kept.
+# Known gap: "Edit X, do not touch Y" (comma) is one clause and is skipped whole. RISK ignores Context: keep actions in Spec.
+$skipSec = "^##\s+(captain.s intent|context|assistant.s advice|rules)\b"
+$negRx = "out of scope|never|do not|don't|not touch|read only|read-only|nothing else"
 $scan = New-Object Collections.ArrayList
+$skipCur = $false
 for ($i = 0; $i -lt $lines.Count; $i++) {
-    if ($start.ContainsKey('Rules') -and $i -ge $start['Rules'] -and $i -le ($start['Rules'] + $body['Rules'].Count)) { continue }
-    if ($lines[$i] -imatch 'Vision:\s*VISION\.md') { continue }
-    if ($lines[$i] -imatch "out of scope|never|do not|don't|not touch|read only|read-only|nothing else") { continue }
-    [void]$scan.Add(@(($i + 1), $lines[$i], ($lines[$i] -replace '`[^`]*`', ' ')))
+    if ($lines[$i] -match '^##\s+(?!#)') { $skipCur = ($lines[$i] -imatch $skipSec) }
+    if ($skipCur) { continue }
+    $kept = (@([regex]::Split(($lines[$i] -replace 'Vision:\s*VISION\.md', ' '), ';|\.\s') | Where-Object { $_ -inotmatch $negRx }) -join ' ; ')
+    if ($kept.Trim() -eq '') { continue }
+    [void]$scan.Add(@(($i + 1), $kept, ($kept -replace '`[^`]*`', ' ')))
 }
 $prot = @('VISION.md')
 $crew = Join-Path $Project '.firstmate\crew.md'

@@ -37,7 +37,29 @@ $r = Run @('vis'); Check 'VISION.md in spec -> RISK' ($r -match 'RISK: protected
 Brief 'hyph' 'Read merge-plan.md and drop-in.' $dod3 'x' $okRules 'c'
 $r = Run @('hyph'); Check 'hyphenated words are not scope words' ($r -eq "ok`nreview: optional")
 Brief 'ctx' 'Build x.' $dod3 'x' $okRules 'Reports say merge and delete happened earlier.'
-$r = Run @('ctx'); Check 'scope word in Context -> RISK' ($r -match "scope word 'merge'")
+$r = Run @('ctx'); Check 'scope word in Context -> no RISK (authors keep actions in Spec)' ($r -eq "ok`nreview: optional")
+Brief 'cap' 'Build x.' $dod3 'x' $okRules 'c'
+$t2 = [IO.File]::ReadAllText("$proj\.firstmate\briefs\cap.md").Replace('Make it cheaper.', 'Delete the slow path and push it.')
+[IO.File]::WriteAllText("$proj\.firstmate\briefs\cap.md", $t2, (New-Object Text.UTF8Encoding $false))
+$r = Run @('cap'); Check 'delete only in Captain''s intent -> no RISK' ($r -eq "ok`nreview: optional")
+Brief 'adv' 'Build x.' $dod3 'Reviewer: also edit SKILL.md and delete old.' $okRules 'c'
+$r = Run @('adv'); Check 'SKILL.md only in Assistant''s advice -> no RISK' ($r -eq "ok`nreview: optional")
+Brief 'specprot' 'Edit SKILL.md.' $dod3 'x' $okRules 'c'
+$r = Run @('specprot'); Check 'Edit SKILL.md in Spec -> RISK' ($r -match 'RISK: protected path SKILL.md' -and $r -match 'review: needed$')
+Brief 'dodprot' 'Build x.' "- one`n- SKILL.md updated" 'x' $okRules 'c'
+$r = Run @('dodprot'); Check 'SKILL.md in Definition of done -> RISK' ($r -match 'RISK: protected path SKILL.md')
+Brief 'oos2' "Build x.`nOut of scope: SKILL.md." $dod3 'x' $okRules 'c'
+$r = Run @('oos2'); Check 'Out of scope: SKILL.md in Spec -> no RISK' ($r -eq "ok`nreview: optional")
+Brief 'steps' 'Build x.' $dod3 'x' $okRules 'c'
+$t3 = [IO.File]::ReadAllText("$proj\.firstmate\briefs\steps.md").Replace("## Context", "## Steps`nDelete the old cache.`n## Context")
+[IO.File]::WriteAllText("$proj\.firstmate\briefs\steps.md", $t3, (New-Object Text.UTF8Encoding $false))
+$r = Run @('steps'); Check 'delete under non-standard "## Steps" -> RISK' ($r -match "RISK: scope word 'delete'")
+Brief 'semi' "Edit SKILL.md; do not touch guard." $dod3 'x' $okRules 'c'
+$r = Run @('semi'); Check 'Edit SKILL.md; do not touch guard -> RISK (negation skips only its clause)' ($r -match 'RISK: protected path SKILL.md')
+Brief 'comma' "Edit SKILL.md, do not touch guard." $dod3 'x' $okRules 'c'
+$r = Run @('comma'); Check 'KNOWN GAP: comma-joined negation skips the whole clause -> no RISK' ($r -eq "ok`nreview: optional")
+[IO.File]::WriteAllText("$proj\.firstmate\briefs\nohead.md", "Edit SKILL.md and delete the cache.`n", (New-Object Text.UTF8Encoding $false))
+$r = Run @('nohead'); Check 'brief with no ## headings is still scanned -> RISK' ($r -match 'RISK: scope word ''delete''' -and $r -match 'RISK: protected path SKILL.md')
 Brief 'dod8' 'Build x.' ((1..8 | ForEach-Object { "$_. item $_" }) -join "`n") 'x' $okRules 'c'
 $r = Run @('dod8'); Check 'DoD with 8 items -> LINT, exit 1' ($r -match 'LINT: definition of done has 8 items \(max 6\)' -and $lastExit -eq 1)
 Brief 'noapp' 'Build x.' $dod3 'x' 'Be nice. protected files stay.' 'c'
