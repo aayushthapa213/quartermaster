@@ -50,6 +50,15 @@ $p = Proj '{garbage'
 $r = Run $p (Agents @(,@('fm-a', 'working')))
 Check 'corrupt limits.json: ignored' ($r -eq 'OK') "[$r]"
 
+# vault check: -Restore only while not unlocked
+$p = Proj $null
+W "$p\.firstmate\guard\vault.ps1" "Add-Content -LiteralPath '$p\vault-args.txt' -Value (`$args -join ' '); 'CHANGED x'`n"
+$r = Run $p (Agents @(,@('fm-a', 'idle')))
+Check 'no unlock: vault check -Restore, plain line' ($rc -eq 1 -and $r -eq 'CHANGED x' -and (Get-Content "$p\vault-args.txt") -eq 'check -Restore') "[$r] [$(Get-Content "$p\vault-args.txt")]"
+Remove-Item "$p\vault-args.txt"; W "$p\.firstmate\guard\unlock.txt" "editing x`n"
+$r = Run $p (Agents @(,@('fm-a', 'idle')))
+Check 'unlock.txt: vault check without -Restore, line marked' ($rc -eq 1 -and $r -match '(?m)^CHANGED x \(restore skipped: unlocked\)$' -and $r -match 'unlock\.txt present' -and (Get-Content "$p\vault-args.txt") -eq 'check') "[$r] [$(Get-Content "$p\vault-args.txt")]"
+
 Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 Write-Host "$($n - $fail)/$n passed"
 if ($fail) { exit 1 }

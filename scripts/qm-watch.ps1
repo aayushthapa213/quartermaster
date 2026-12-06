@@ -83,8 +83,14 @@ if ($null -ne $agents) {
 $vault = Join-Path $fmDir 'guard\vault.ps1'
 if (Test-Path -LiteralPath $vault) {
     try {
-        $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $vault check -Restore 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ -and $_ -ne 'OK' }
-        foreach ($l in $out) { if ($l -match '\(unlocked:') { $info.Add($l) } else { $lines.Add($l) } }
+        # unlock.txt = the first mate is editing a protected file with the captain's OK: report only, never restore over the edit
+        $unlocked = Test-Path -LiteralPath (Join-Path $fmDir 'guard\unlock.txt')
+        $restore = @(); if (-not $unlocked) { $restore = @('-Restore') }
+        $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $vault check @restore 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ -and $_ -ne 'OK' }
+        foreach ($l in $out) {
+            if ($unlocked) { $l += ' (restore skipped: unlocked)' }
+            if ($l -match '\(unlocked:') { $info.Add($l) } else { $lines.Add($l) }
+        }
     } catch { $lines.Add('vault check failed: ' + $_.Exception.Message) }
 }
 
