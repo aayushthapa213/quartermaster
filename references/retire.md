@@ -3,20 +3,31 @@ Read when a crewmate's task is verified done or cancelled, and at stow.
 # Retire and stow
 
 ## Retire a crewmate
-When its task is verified **done** (or the captain cancels it), in this order:
-1. **Keep the data.** Make sure its work is committed on its branch (or merged locally with the captain's OK) and
-   that `.firstmate/reports/<slug>.md` exists. Save its last output:
-   `herdr agent read fm-<slug> --source recent-unwrapped --lines 300 > .firstmate/archive/<slug>/transcript.txt`,
-   and copy its files into `.firstmate/archive/<slug>/` under distinct names: `brief.md`, `review.md`,
-   `result-review.md` (if any), `report.md` (they share the slug name, so never copy them in with their original names).
-2. **Kill it.** `herdr tab close <tab-id>` (backend B: `TaskStop` if still running).
-3. **Delete it.** If it had a worktree and its branch is merged (or archived as a branch), remove the checkout with
-   `herdr worktree remove`. Keep the branch itself unless the captain says to delete it.
-4. Mark the backlog line `done (retired)`.
+**Retire at once.** When a crewmate's report says done and you've verified it, run `qm-retire` immediately; never
+leave finished sessions open (each costs memory). If verification fails, correct it first, then retire when it is
+done. A `retire me: <slug>` line from the watch means you missed one: verify and retire it.
 
-A failed or blocked crewmate is retired only after its data is saved and the captain has seen the failure.
-When the last crewmate retires, cancel the watch (CronDelete / stop the loop).
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-retire.ps1 <slug> -Project <project> [-DryRun] [-Force]
+```
+In this order, it:
+1. **Refuses** (one line, exit 1) if `.firstmate/reports/<slug>.md` is missing or its STATUS is not done (`-Force`
+   overrides, only after the captain has seen a blocked/failed result), or the crewmate's worktree has uncommitted
+   changes (rule 5: never throw away unlanded work). A read-only crewmate working in the project root has no worktree
+   and is never refused for the first mate's own changes.
+2. **Archives** the last output (`herdr agent read fm-<slug> --source recent-unwrapped --lines 300`) to
+   `.firstmate/archive/<slug>/transcript.txt`, and copies the brief, review and report there as `brief.md`,
+   `review.md`, `report.md`. If the transcript cannot be saved it refuses and leaves the tab open.
+3. **Closes the tab** (`herdr tab close <tab_id>`; backend B: `TaskStop` if still running).
+4. **Removes the worktree** with `git worktree remove` (no `--force`) when it is a listed, non-main worktree on branch
+   `fm/<slug>`. The branch is kept unless the captain says to delete it.
+5. **Marks the backlog** line (backs up `backlog.md.bak`, edits exactly one line) as `done (retired)`.
+6. Prints `retired <slug>: <n> files archived, tab closed[, worktree removed]`.
+
+Commit or merge its work (with the captain's OK) before retiring if it is not yet on its branch.
+A failed or blocked crewmate is retired only after the captain has seen the failure.
+When the last crewmate retires, CronDelete the watch (or stop the `/loop`).
 
 ## Stow (wrap up)
-Finish or retire the running crewmates (saving their data), cancel the watch, update the backlog, give a final report.
+Finish or retire the running crewmates (saving their data), CronDelete the watch, update the backlog, give a final report.
 The reviewer is already closed after each batch; close any still open.

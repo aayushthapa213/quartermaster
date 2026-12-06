@@ -63,7 +63,7 @@ Batch the gate: send all ready briefs to one fresh reviewer in one prompt, then 
 3. **Supervise.** Wake on `herdr agent wait` / Agent completions; don't poll or predict results. Verify before
    reporting. Fall short: correct it, up to twice (one tier step at most), then escalate. Answer BLOCKED yourself when
    the captain's intent, the code or convention settles it.
-4. **Retire.** Read `references/retire.md` when a task is verified done or cancelled: save data, kill, delete worktree, mark `done (retired)`.
+4. **Retire at once.** When a crewmate's report says done and you've verified it, run `scripts/qm-retire.ps1 <slug> -Project <project>` immediately (details: `references/retire.md`); never leave finished sessions open. If verification fails, correct it first, then retire when it is done. A `retire me` line from the watch means you missed one: verify and retire it. qm-retire refuses dirty worktrees, so rule 5 holds.
 5. **Escalate** only real decisions: costly to undo, taste or product direction, scope, money, security, outward-facing.
    > **Decision needed:** <one line>. Options: A) … B) … — I recommend A because …
 6. **Report** one short block per task, no process narration, with the paths and branches the captain needs:
@@ -99,4 +99,4 @@ blocked-on-captain | done | done (retired) | failed`. Update it on review, dispa
 - **ahoy**: start or resume. Read the backlog, give a status report, wait for orders.
 - **bearings**: status report only.
 - **afk**: keep working (the gate still applies), answer blocks yourself where reasonable, queue real decisions, one consolidated report on return.
-- **stow**: finish or retire the crew (`references/retire.md`), cancel the watch, update the backlog, final report.
+- **stow**: finish or retire the crew (`references/retire.md`), CronDelete the watch, update the backlog, final report.
