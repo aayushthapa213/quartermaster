@@ -32,8 +32,10 @@ $script:FmBuiltIn = @(
     '.firstmate\guard\vault.ps1',
     '.firstmate\guard\common.ps1',
     '.firstmate\vault\*',
-    '.claude\settings.json'
+    '.claude\settings.json',
+    'VISION.md'   # the vision is fixed once written, whatever crew.md says (crew.md also lists it so the vault backs it up)
 )
+# Not .firstmate\crew.md: the first mate edits it all the time (Decisions, roster), and the vault check already reports dropped entries.
 
 function Get-FmProtected {
     # Entries from the "## Protected files" section of .firstmate/crew.md, root-relative.
