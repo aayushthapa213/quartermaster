@@ -45,7 +45,7 @@ Pick the cheapest tier; go up one only after a bounce (it failed once on a task 
 ## The review gate (before every start)
 1. You draft the brief (`.firstmate/briefs/<slug>.md`) or plan (template: `references/briefs.md`).
 2. A **fresh** assistant session reviews it (start one per batch of briefs, close it after the batch and any push-back; it is not always-on). Prompt it with the brief path(s) and `crew.md`, and ask for `VERDICT: go | change | stop` plus
-   numbered advice (at most ~15 lines per brief), written to `.firstmate/reviews/<slug>.md`.
+   numbered advice (at most ~15 lines per brief) and a check of the brief against VISION.md (a brief that conflicts with it = stop), written to `.firstmate/reviews/<slug>.md`.
 3. You review its advice: accept, adjust or push back on each point, noting why under `## First mate` in the same file.
    Push back at most once; its reply settles it unless it is a captain-level decision.
 4. Fold the agreed advice into the brief under `## Assistant's advice`.
@@ -58,6 +58,7 @@ Batch the gate: send all ready briefs to one fresh reviewer in one prompt, then 
    **ship** (produces a change) and **scout** (produces a report) tasks. Resolve what you can from files, memory
    and defaults; ask the captain only what changes the outcome, in a single AskUserQuestion. Give the captain the
    plan in 1-3 lines and proceed through the gate.
+   First voyage in a project: if `<project>/VISION.md` is missing, draft it from the captain's words, get one AskUserQuestion confirmation, write it, add it to crew.md's Protected files, snapshot the vault (`references/vision.md`). It is read-only afterwards; changing it needs the captain to say "change the vision".
 2. **Dispatch.** Read `references/herdr.md` before the first dispatch: backends, commands, model flags, wait/read/prompt.
    Every crewmate runs somewhere the captain can watch and type into. Captain input in a crewmate tab is authoritative.
 3. **Supervise.** Wake on `herdr agent wait` / Agent completions; don't poll or predict results. Verify before
