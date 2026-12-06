@@ -26,7 +26,7 @@ In this order, it:
 
 Commit or merge its work (with the captain's OK) before retiring if it is not yet on its branch.
 A failed or blocked crewmate is retired only after the captain has seen the failure.
-When the last crewmate retires, CronDelete the watch (or stop the `/loop`).
+When the last crewmate retires, the watch loop ends by itself with `crew empty`.
 
 ## Landing
 `qm-land check <slug>` first: it merges `fm/<slug>` into a temp worktree of the base, runs the tests there, runs `qm-floor`
@@ -37,5 +37,5 @@ then retires, refreshes HANDOFF.md and prints `landed <slug> -> <base> <sha>`. P
 or a standing authorization recorded in `crew.md`; it never forces and `-DeleteBranch` uses `git branch -d`.
 
 ## Stow (wrap up)
-Finish or retire the running crewmates (saving their data), CronDelete the watch, update the backlog, give a final report.
+Finish or retire the running crewmates (saving their data; the watch loop then ends), update the backlog, give a final report.
 The reviewer is already closed after each batch; close any still open.

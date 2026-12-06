@@ -39,7 +39,6 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 | `scripts/qm-handoff.ps1` | `refresh` rewrites the mechanical parts of HANDOFF.md (stamp, Crew, Watch id, State of main); `decision "<text>"` adds a dated decision (refuses past 120 lines). |
 | `tests/` | Scratch-dir tests for the context hook, the installer, and the board, lint, dispatch, floor, land, brief, review, handoff, watch and doctor scripts. |
 | `tests/run-all.ps1` | Runs every `tests/test-*.ps1` and prints one line per suite, then `ALL PASS` or `FAILED: <names>`. |
-| `backups/` | Dated copies of earlier `SKILL.md` versions. |
 
 ## Install
 1. Skill folder: `git clone <this repository> ~/.claude/skills/quartermaster`. Needs Windows PowerShell 5.1, git and Herdr. Tested with Herdr 0.9.5, Claude Code 2.1.337, Windows PowerShell 5.1, git.

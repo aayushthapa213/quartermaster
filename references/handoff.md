@@ -11,13 +11,13 @@ At every milestone: dispatch, verify, retire, escalation, captain decision. Edit
 - Hand-edit only Goal, Open escalations, Next 3 steps and Lessons.
 
 ## What it holds
-Goal, decisions, crew roster (state, tab, branch, model), the watch cron job id, open escalations, next 3 steps, paths to briefs/reviews/reports. Details live in those files, not here.
+Goal, decisions, crew roster (state, tab, branch, model), the watch (loop or job id), open escalations, next 3 steps, paths to briefs/reviews/reports. Details live in those files, not here.
 
 ## Compaction and crewmates
 Crewmates run in their own Herdr sessions, so compacting the first mate does not stop them. After a compaction, or in a new session (usage limit hit, restart), "ahoy" means:
 1. Read `.firstmate/HANDOFF.md`, then `backlog.md` (not the whole of every brief).
 2. Re-check the crew: `herdr agent list`; compare with the Crew table; fix the table.
-3. If any crewmate is running, the watch cron is gone: CronCreate it again (SKILL.md, The watch) and record the new id.
+3. If any crewmate is running, the watch loop died with the old session: start `qm-watch.ps1 -Project <dir> -Loop` again in the background (SKILL.md, The watch).
 4. Give the captain a status report and wait.
 
 ## The 35% trigger

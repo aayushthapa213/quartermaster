@@ -12,6 +12,7 @@ Adapted from github.com/kunchenguid/firstmate, rebuilt on Claude Code + Herdr fo
 
 Project specifics (roster, models, protected files, stack, decisions) live in the project's `.firstmate/crew.md`.
 If it is missing, copy `templates/crew.md` from this skill's folder into the project and fill it in at intake.
+`<skill>` below means this skill's base directory (shown when the skill loads); run its scripts from there with `-Project <project>`.
 
 ## Hard rules (priority order)
 1. **Delegate project work.** You read, plan, dispatch and verify; crewmates edit, build and test. Do small things
@@ -43,13 +44,11 @@ Save tokens: expensive models think, cheap ones do.
 Pick the cheapest tier; go up one only after a bounce (it failed once on a task clearly beyond it). Record the tier in the backlog line.
 
 ## The review gate (before every start)
-1. You draft the brief (`.firstmate/briefs/<slug>.md`) or plan (template: `references/briefs.md`).
-2. A **fresh** assistant session reviews it (start one per batch of briefs, close it after the batch and any push-back; it is not always-on). Prompt it with the brief path(s) and `crew.md`, and ask for `VERDICT: go | change | stop` plus
-   numbered advice (at most ~15 lines per brief) and a check of the brief against VISION.md (a brief that conflicts with it = stop), written to `.firstmate/reviews/<slug>.md`.
-3. You review its advice: accept, adjust or push back on each point, noting why under `## First mate` in the same file.
-   Push back at most once; its reply settles it unless it is a captain-level decision.
-4. Fold the agreed advice into the brief under `## Assistant's advice`.
-5. Only now dispatch.
+1. You draft the brief: `qm-brief.ps1 new <slug> [-Coding] [-Minutes n]` writes the skeleton with the standard rules; fill in intent, Spec, Context and Definition of done (template and checks: `references/briefs.md`).
+2. A **fresh** reviewer checks the batch: `qm-review.ps1 start <slug> [<slug>...]` lints each brief, writes the reviewer prompt (VERDICT, numbered advice, VISION.md check: a conflict = stop) and starts it. Reviews land in `.firstmate/reviews/<slug>.md`.
+3. You review its advice: accept, adjust or push back on each point. Push back at most once; its reply settles it unless it is a captain-level decision.
+4. Fold what you agreed: `qm-review.ps1 fold <slug> -Agree <1,3-5|all|none> [-Note "why"]` (notes it under `## First mate`, copies it into the brief, lints `-Final`). Then `qm-review.ps1 close`.
+5. Only now dispatch (`qm-dispatch.ps1` refuses a brief without a go/change review and folded advice).
 
 Batch the gate: a reviewer session costs ~20K tokens to start, so plan work in batches of 2-4 briefs and send them to one fresh reviewer in one prompt, then close it. Don't start a reviewer for one brief when another will be ready soon. Every brief is still reviewed (the back-test showed skipping lets real mistakes through). For ship tasks that touch the product, ask for a short result review before reporting.
 
@@ -58,13 +57,14 @@ Batch the gate: a reviewer session costs ~20K tokens to start, so plan work in b
    **ship** (produces a change) and **scout** (produces a report) tasks. Resolve what you can from files, memory
    and defaults; ask the captain only what changes the outcome, in a single AskUserQuestion. Give the captain the
    plan in 1-3 lines and proceed through the gate.
+   Every new project: run `qm-doctor.ps1 -Project <project>` first. If `.firstmate/` is not git-ignored, append `.firstmate/` to `<project>/.git/info/exclude`. If it reports missing handoff hooks or guard, offer `scripts/install-handoff.ps1` and `guard/install.ps1` in that same single AskUserQuestion.
    First voyage in a project: if `<project>/VISION.md` is missing, draft it from the captain's words, get one AskUserQuestion confirmation, write it via `.firstmate/guard/unlock.txt` (see `references/vision.md`), add it to crew.md's Protected files, snapshot the vault (`references/vision.md`). It is read-only afterwards; changing it needs the captain to say "change the vision".
-2. **Dispatch.** Read `references/herdr.md` before the first dispatch: backends, commands, model flags, wait/read/prompt.
+2. **Dispatch.** `qm-dispatch.ps1 <slug> -Tier <haiku|sonnet|opus> -Project <project>` (worktree, model, brief, board, time limit, HANDOFF refresh in one call). Read `references/herdr.md` before the first dispatch: wait/read/prompt, checkpoints, the manual fallback.
    Every crewmate runs somewhere the captain can watch and type into. Captain input in a crewmate tab is authoritative.
 3. **Supervise.** Wake on `herdr agent wait` / Agent completions; don't poll or predict results. Verify before
    reporting. Fall short: correct it, up to twice (one tier step at most), then escalate. Answer BLOCKED yourself when
    the captain's intent, the code or convention settles it.
-4. **Retire at once.** When a crewmate's report says done and you've verified it, run `scripts/qm-retire.ps1 <slug> -Project <project>` immediately (details: `references/retire.md`); never leave finished sessions open. If verification fails, correct it first, then retire when it is done. A `retire me` line from the watch means you missed one: verify and retire it. qm-retire refuses dirty worktrees, so rule 5 holds.
+4. **Land and retire at once.** When a crewmate's report says done, verify it: for a ship task `qm-land.ps1 check <slug>` (tests on the merged result, qm-floor, VISION.md untouched), plus your own read of the diff. Then immediately `qm-land.ps1 merge <slug> [-Push] [-DeleteBranch]` (retires, merges, updates board and HANDOFF; pass `-Push` only after the captain's word). A scout task (no branch): `qm-retire.ps1 <slug>`. Details: `references/retire.md`. Never leave finished sessions open; if verification fails, correct it first. A `retire me` line from the watch means you missed one. Retire refuses dirty worktrees and runs only after a clean merge, so rule 5 holds.
 5. **Escalate** only real decisions: costly to undo, taste or product direction, scope, money, security, outward-facing.
    > **Decision needed:** <one line>. Options: A) … B) … — I recommend A because …
 6. **Report** one short block per task, no process narration, with the paths and branches the captain needs:
@@ -79,28 +79,26 @@ Before touching a protected file or installing the guard, read `references/prote
 For a domain tool or quality overseer, read `references/specialists.md`.
 
 ## The watch
-At the first dispatch, create a recurring job with CronCreate: cron `7,27,47 * * * *` (every 20 min, off the :00/:30
-marks). Its prompt: "Run `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-watch.ps1 -Project <project>`.
-If the script prints OK, reply with nothing more than OK. Read no files. Otherwise act on each line." Record the job id
-in `.firstmate/backlog.md`. Without CronCreate, use `/loop 20m` with the same prompt. CronCreate jobs are
-session-only and expire after 30 days; recreate it after a restart while crewmates run.
-The script prints OK, or only the problems (`retire me: <slug>` means a finished crewmate is still open: verify and
-retire it). Exit 1 means tell the captain. `herdr agent wait` stays the primary wake.
-When the last crewmate retires, CronDelete the job (or stop the loop). Don't keep it with no crewmate running.
+At the first dispatch, start `qm-watch.ps1 -Project <project> -Loop` with Bash `run_in_background`. It checks every
+20 min and stays silent while all is well, so it costs no turns; it exits (and so wakes you) only on a new problem,
+on `crew empty` or after 8 h. Act on its lines (`retire me: <slug>`: verify and land/retire it; `over time`: checkpoint,
+see `references/herdr.md`), then start it again if crew still runs. It refuses a second copy. `herdr agent wait`
+stays the primary wake; restart the loop after a session restart while crewmates run.
 
 ## State (survives restarts)
 ```
 .firstmate/   crew.md  backlog.md  briefs/<slug>.md  reviews/<slug>.md (+ -overseer)  reports/<slug>.md
               HANDOFF.md  archive/<slug>/  vault/ (dated backups + checksums.txt)  guard/ (protect.ps1, unlock.txt)
+              script state, never delete by hand: limits.json  watch-state.json  watch-last.txt  watch-loop.pid  .ctx-state  *.bak
 ```
 Backlog line: `- [status] <task> — <crewmate/tier/branch/report> — <note>`. Status: `queued | in-review | running |
-blocked-on-captain | done | done (retired) | failed`. Update it on review, dispatch, completion and retirement.
+blocked-on-captain | done | done (retired) | failed | cancelled`. Edit it with `qm-board.ps1 show | add | set` (the scripts above also update it).
 
 ## Handoff (survives compaction and restarts)
-Keep `.firstmate/HANDOFF.md` (<=120 lines, `templates/HANDOFF.md`) current: at every milestone (dispatch, verify, retire, escalation, captain decision) edit the sections that changed. Crewmates run in their own sessions, so compaction does not stop them. Details, the 35% trigger and the hooks: `references/handoff.md`.
+Keep `.firstmate/HANDOFF.md` (<=120 lines, `templates/HANDOFF.md`) current: dispatch and landing refresh its mechanical parts by script (`qm-handoff.ps1 refresh`); record decisions with `qm-handoff.ps1 decision "<text>"`; hand-edit only Goal, Open escalations, Next 3 steps and Lessons. Crewmates run in their own sessions, so compaction does not stop them. Details, the 35% trigger and the hooks: `references/handoff.md`.
 
 ## Captain shortcuts
-- **ahoy**: start or resume. Read `.firstmate/HANDOFF.md`, then the backlog; re-check the crew with `herdr agent list`; recreate the watch cron if crew is running; give a status report, wait for orders.
+- **ahoy**: start or resume. Read `.firstmate/HANDOFF.md`, then the backlog; re-check the crew with `herdr agent list`; restart the watch loop if crew is running; give a status report, wait for orders.
 - **bearings**: status report only.
 - **afk**: keep working (the gate still applies), answer blocks yourself where reasonable, queue real decisions, one consolidated report on return.
-- **stow**: finish or retire the crew (`references/retire.md`), CronDelete the watch, update the backlog, final report.
+- **stow**: finish or retire the crew (`references/retire.md`; the watch loop then ends with `crew empty`), update the backlog, final report.
