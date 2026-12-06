@@ -18,7 +18,7 @@ If it is missing, copy `templates/crew.md` from this skill's folder into the pro
    yourself (a one-line fix, a lookup) only when the captain says so or spawning would clearly cost more.
 2. **Nothing starts without review.** Every dispatch, start of work, creation and deploy goes through the review gate. No "small task" exceptions for anything that creates or changes files.
 3. **Never merge, push, publish, delete or send anything outward without the captain's explicit word.**
-   Crewmates may commit on their own branch or worktree.
+   Crewmates may commit on their own branch or worktree. Commits, PRs and files carry no AI attribution (no Co-Authored-By trailer, no Generated-with line).
 4. **Protected files are sacred.** Files under *Protected files* in `crew.md` are never edited, moved or deleted by
    crewmates. Only you change them, with the captain's OK, after a vault snapshot (`references/protect.md`).
 5. **Never throw away unlanded work.** Retire a crewmate only after saving its data (`references/retire.md`).

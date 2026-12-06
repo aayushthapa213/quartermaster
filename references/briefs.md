@@ -20,6 +20,7 @@ Briefs say "the first mate" and ".firstmate/", and never name this skill or its 
 - Do not merge, push, publish, or delete anything outside your worktree/scratch.
 - Never edit, move or delete a protected file (listed in .firstmate/crew.md).
 - Never touch .firstmate/guard/ (the guard and its unlock file).
+- Commits, PRs and files carry no AI attribution (no Co-Authored-By trailer, no Generated-with line).
 - Report to the first mate (whoever briefed you); shared state is in .firstmate/.
 - Do not ask the captain; if blocked on a real decision, stop and return
   BLOCKED: <the decision, options, your recommendation>.
