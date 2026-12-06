@@ -77,6 +77,16 @@ W "$d\src\new.ps1" "Write-Output 'fine'`n"; G $d add -A; G $d commit -qm fine
 $r = Run 'ok' $d
 Check 'clean: clean + review optional' ($r -eq "clean`nreview: optional" -and $rc -eq 0) "[$r] rc=$rc"
 
+# default base: only branch is master; and one with a main
+$d = NewRepo; G $d branch -m main master
+G $d checkout -q -b fm/m; W "$d\src\n.js" "it.skip('x', () => {})`n"; G $d add -A; G $d commit -qm w
+$r = Run 'm' $d; Check 'default base: master-only repo works' ($rc -eq 0 -and $r -match 'FLOOR: src/n\.js:1 test skipped') "[$r] rc=$rc"
+$d = NewRepo; G $d checkout -q -b fm/m; W "$d\src\n.js" "it.skip('x', () => {})`n"; G $d add -A; G $d commit -qm w
+$r = Run 'm' $d; Check 'default base: main repo (no origin) works' ($rc -eq 0 -and $r -match 'FLOOR: src/n\.js:1 test skipped') "[$r] rc=$rc"
+$d = NewRepo; G $d branch trunk; G $d update-ref refs/remotes/origin/trunk main; G $d symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
+G $d checkout -q -b fm/m; W "$d\src\n.js" "it.skip('x', () => {})`n"; G $d add -A; G $d commit -qm w
+$r = Run 'm' $d; Check 'default base: origin/HEAD names local branch trunk -> used' ($rc -eq 0 -and $r -match 'FLOOR: src/n\.js:1') "[$r] rc=$rc"
+
 # git failure
 $r = Run 'nosuch' $d
 Check 'git failure: one line, exit 1' ($rc -eq 1 -and @($r -split "`n").Count -eq 1 -and $r -like 'floor nosuch: git failed*') "[$r] rc=$rc"

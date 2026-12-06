@@ -55,6 +55,9 @@ Tell the captain which backend you're using in the plan line (e.g. "3 crewmates 
 ## Wait, verify, correct
 - Wait on notifications: Agent-tool completions, or a background `herdr agent wait`. Don't poll in a loop, and never
   predict or invent a crewmate's result.
+- **Watch loop.** After the first dispatch start `qm-watch.ps1 -Project <dir> -Loop` with Bash `run_in_background` (it sleeps 20 min between checks).
+  It exits only on a new problem line, `crew empty` or `watch loop expired`; on its exit act on the lines, and restart it if crew remain.
+  One loop per project (`watch loop already running` = it is alive, do nothing).
 - When a crewmate finishes, **verify** it before you report: read the diff or key files, run the tests or a
   build if it's cheap, check the result against the definition of done.
 - If it falls short, send it back (`herdr agent prompt` or **SendMessage**; both keep its context) with a precise

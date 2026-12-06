@@ -53,7 +53,19 @@ $r = Run @('s', '-Tier', 'sonnet', '-Project', $p); Check 'refused: no brief' ($
 $p = NewProj 's' 'real advice' $null $true
 $r = Run @('s', '-Tier', 'sonnet', '-Project', $p); Check 'refused: no review' ($r -like 'refused s: no review*' -and $rc -eq 1) "[$r] rc=$rc"
 $p = NewProj 's' 'real advice' 'stop' $true
-$r = Run @('s', '-Tier', 'sonnet', '-Project', $p); Check 'refused: verdict not go/change' ($r -like 'refused s: review has no VERDICT*' -and $rc -eq 1) "[$r] rc=$rc"
+$r = Run @('s', '-Tier', 'sonnet', '-Project', $p); Check 'refused: verdict stop' ($r -eq 'refused s: review says stop' -and $rc -eq 1) "[$r] rc=$rc"
+$p = NewProj 's' 'real advice' 'stop' $true; [IO.File]::AppendAllText("$p\.firstmate\reviews\s.md", "body: VERDICT: go`nVERDICT: go`n", $utf8)
+$r = Run @('s', '-Tier', 'sonnet', '-Project', $p); Check 'refused: later VERDICT: go does not override first stop' ($r -eq 'refused s: review says stop' -and $rc -eq 1) "[$r] rc=$rc"
+foreach ($v in 'go | change | stop', 'go/change', 'maybe', '**go**') {
+    $p = NewProj 's' 'real advice' $v $true; $r = Run @('s', '-Tier', 'sonnet', '-Project', $p)
+    Check "refused: verdict [$v]" ($r -eq 'refused s: review has no single VERDICT' -and $rc -eq 1) "[$r] rc=$rc"
+}
+$p = NewProj 's' 'real advice' $null $true; W "$p\.firstmate\reviews\s.md" "no verdict here`n"; $r = Run @('s', '-Tier', 'sonnet', '-Project', $p)
+Check 'refused: no VERDICT line' ($r -eq 'refused s: review has no single VERDICT') $r
+foreach ($v in 'change', 'CHANGE', 'change (parts 1-3; part 3 is close to go)', 'go') {
+    $p = NewProj 's' 'real advice' $v $true; $r = Run @('s', '-Tier', 'sonnet', '-Project', $p, '-DryRun')
+    Check "gate passes: verdict [$v]" ($rc -eq 0 -and $r -match '(?m)^1\. ') "[$r] rc=$rc"
+}
 $p = NewProj 's' '(filled after review)' 'go' $true
 $r = Run @('s', '-Tier', 'sonnet', '-Project', $p); Check 'refused: placeholder advice' ($r -like "refused s: *advice*" -and $rc -eq 1) "[$r] rc=$rc"
 $p = NewProj 's' '' 'change' $true
@@ -76,7 +88,7 @@ Check 'happy: worktree create flags' ($log -match 'CMD worktree create --cwd .*-
 Check 'happy: no --workspace on worktree create' ($log -notmatch 'worktree create[^\r\n]*--workspace') $log
 Check 'happy: agent start on pane --model sonnet' ($log -match 'CMD agent start fm-s --kind claude --pane wA:p1 -- --permission-mode auto --model sonnet') $log
 $exp = Join-Path $p '.firstmate\briefs\s.md'
-Check 'happy: prompt is pointer with space-safe abs path' ($log.Contains("  [Read your brief at $exp and follow it.]")) $log
+Check 'happy: prompt is pointer with space-safe abs path' ($log.Contains("  [Read your brief at $exp and follow it. The project's shared state is $p\.firstmate\ (absolute path; do not use a relative .firstmate).]")) $log
 Check 'happy: worktree path/branch line' ($r -like '*worktree C:\wt\fm-s branch fm/s*') $r
 Check 'happy: board line present' ($r -match 'board: ') $r
 
@@ -96,7 +108,7 @@ $q = NewProj $null '' $null $true
 $pf = Join-Path $root 'rev prompt.md'; W $pf "review this`n"
 Reset; $r = Run @('ignored', '-Reviewer', '-PromptFile', $pf, '-Project', $q); $log = Log
 Check 'reviewer: skips gate, fm-assistant, opus, plain tab' ($rc -eq 0 -and $log -match 'CMD tab create .*--label fm:assistant' -and $log -match 'agent start fm-assistant .*--model opus' -and $log -notmatch 'worktree create' -and $r -like 'dispatched fm-assistant (opus)*') "[$r] $log"
-Check 'reviewer: prompt points at PromptFile' ($log.Contains("[Read your brief at $pf and follow it.]")) $log
+Check 'reviewer: prompt points at PromptFile' ($log.Contains("[Read your brief at $pf and follow it. The project's shared state is $q\.firstmate\ ")) $log
 Check 'reviewer: board skipped' ($r -match 'board: n/a') $r
 Reset; $r = Run @('ignored', '-Reviewer', '-Tier', 'sonnet', '-PromptFile', $pf, '-Project', $q); Check 'reviewer: -Tier overrides' ((Log) -match '--model sonnet') (Log)
 $r = Run @('ignored', '-Reviewer', '-Project', $q); Check 'reviewer: needs PromptFile' ($r -like 'refused assistant:*PromptFile*' -and $rc -eq 1) $r

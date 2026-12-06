@@ -93,6 +93,18 @@ Brief 'protparen' 'Edit SKILL.md (protected, captain approved)' $dod3 'x' $okRul
 $r = Run @('protparen'); Check 'Edit SKILL.md (protected, captain approved) -> RISK' ($r -match 'RISK: protected path SKILL.md' -and $r -match 'review: needed$')
 Brief 'evenprot' 'Edit SKILL.md even though it is protected.' $dod3 'x' $okRules 'c'
 $r = Run @('evenprot'); Check 'KNOWN GAP: "Edit SKILL.md even though it is protected" is one clause -> no RISK' ($r -eq "ok`nreview: optional")
+# unfilled placeholders: the raw template from references/briefs.md (first fenced block)
+$bt = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $here) 'references\briefs.md'))
+$tpl = [regex]::Match($bt, '(?s)```\r?\n(.*?)\r?\n```').Groups[1].Value
+[IO.File]::WriteAllText("$proj\.firstmate\briefs\raw.md", $tpl, (New-Object Text.UTF8Encoding $false))
+$r = Run @('raw')
+Check 'raw template -> LINT unfilled placeholder in intent, spec and done' ($r -match "LINT: unfilled placeholder in Captain's intent \(line 2\)" -and $r -match 'LINT: unfilled placeholder in Spec \(line 5\)' -and $r -match 'LINT: unfilled placeholder in Definition of done \(line \d+\)' -and $lastExit -eq 1)
+Brief 'inline' 'Run qm-board.ps1 set <slug> <status> then <x> again.' "- run `qm-board.ps1 set <slug> <status>``n- two" 'x' $okRules 'c'
+$r = Run @('inline'); Check 'inline <slug> examples are not placeholders' ($r -notmatch 'LINT' -and $lastExit -eq 0)
+Brief 'bullet' "- <describe the work>`n  * <x>" $dod3 'x' $okRules 'c'
+$r = Run @('bullet'); Check 'bulleted placeholder line -> LINT' ($r -match 'LINT: unfilled placeholder in Spec \(line 6\)' -and $lastExit -eq 1)
+Brief 'fenced' "Quote:`n``````n<the captain's ask>`n``````n" $dod3 'x' $okRules '<only context>'
+$r = Run @('fenced'); Check 'placeholder inside a fence, or in Context, is not flagged' ($r -notmatch 'LINT' -and $lastExit -eq 0)
 Remove-Item -Recurse -Force $root
 Write-Host "$($n - $fail)/$n passed"
 if ($fail) { exit 1 }

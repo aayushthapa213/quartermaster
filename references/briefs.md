@@ -23,12 +23,12 @@ Time limit: <n> min (optional; default by tier: haiku 20, sonnet 45, opus 60)
 - Never edit, move or delete a protected file (listed in .firstmate/crew.md).
 - Never touch .firstmate/guard/ (the guard and its unlock file).
 - Commits, PRs and files carry no AI attribution (no Co-Authored-By trailer, no Generated-with line).
-- Report to the first mate (whoever briefed you); shared state is in .firstmate/.
+- Report to the first mate (whoever briefed you); shared state is in <project>/.firstmate/ (absolute path given in your prompt).
 - <coding task: paste the "Coding tasks only" rules here; else delete this line>
 - Do not ask the captain; if blocked on a real decision, stop and return
   BLOCKED: <the decision, options, your recommendation>.
 - End with: STATUS (done|blocked|failed), what changed (paths/branch),
-  how you verified it, "Skipped / risk" in 1-2 lines. Write it to .firstmate/reports/<slug>.md too.
+  how you verified it, "Skipped / risk" in 1-2 lines. Write it to <project>/.firstmate/reports/<slug>.md too.
 ```
 
 The guard scans whole command text, so write briefs that quote dangerous commands with the Write tool, not a shell heredoc.
@@ -38,7 +38,7 @@ Run from the first mate's shell; `<skill>` is the skill folder, `<dir>` the proj
 - Before the review gate: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-lint-brief.ps1 <slug> -Project <dir>`.
   Fix every `LINT:` line. `RISK:` lines go to the reviewer. A clean brief prints `ok`.
 - Before dispatch: the same command with `-Final` added (also requires a filled Assistant's advice).
-- After a ship crewmate commits: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-floor.ps1 <slug> -Project <dir> -Base main`.
+- After a ship crewmate commits: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-floor.ps1 <slug> -Project <dir>` (base default: the repo's main branch; `-Base <branch>` overrides).
   It scans `main...fm/<slug>`, so run it only after the commit. Treat `FLOOR:` lines or `review: needed` as reasons for a result review.
 - Backlog edits, one line each (`<dir>/.firstmate/backlog.md`):
   - `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-board.ps1 show -Project <dir>`

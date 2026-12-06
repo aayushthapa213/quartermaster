@@ -7,6 +7,9 @@ Vision (fixed, read first): VISION.md
 ## Goal
 <the captain's goal in one or two lines, in their words>
 
+## State of main (local, <sha>)
+- <what main contains now; one line>
+
 ## Decisions (newest first)
 - YYYY-MM-DD: <decision> - <why, one line>
 

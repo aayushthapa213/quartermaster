@@ -104,7 +104,7 @@ $after = Hf $p
 Check 'template CRLF: non-mechanical lines byte-identical' ((Strip $before) -ceq (Strip $after)) ''
 Check 'template CRLF: every LF still preceded by CR' (([regex]::Matches($after, "(?<!\r)\n")).Count -eq 0) ''
 Check 'template: placeholder row replaced, cron placeholder kept (no backlog)' (-not $after.Contains('fm-<slug>') -and $after.Contains('Cron job id: <id or none>.')) ''
-Check 'template: missing State section skipped silently' (-not $after.Contains('State of main')) ''
+Check 'template: State of main heading rewritten with the real sha' ($after -match '(?m)^## State of main \((local|pushed)[^)<]*, [0-9a-f]{7,}[^)<]*\)\r$' -and -not $after.Contains('<sha>')) ''
 
 # --- decision ---
 $p = NewProj $realCopy
