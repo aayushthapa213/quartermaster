@@ -12,6 +12,7 @@ Run the vault with `powershell -NoProfile -ExecutionPolicy Bypass -File .firstma
 To change a protected file: `vault.ps1 snapshot`, write its path to `.firstmate/guard/unlock.txt` with the
 Write tool, make the change, `vault.ps1 snapshot <path>`, then delete `unlock.txt`.
 Never run `guard/install.ps1` or `guard/protect.ps1` yourself except for the install above; never touch `.firstmate/guard/` otherwise.
+`VISION.md` is a built-in protected path, so removing it from crew.md does not unprotect it.
 
 Three layers keep them safe:
 1. **Git history**: a local git repo; protected files are committed after every approved change.

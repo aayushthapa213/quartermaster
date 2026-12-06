@@ -7,7 +7,7 @@ Read at the first voyage in a project (intake), and when the captain says "chang
 ## First voyage (intake), in this order
 1. If `<project>/VISION.md` is missing, draft it from the captain's words (template). Do not invent goals.
 2. Ask the captain to confirm it in one AskUserQuestion. This is the only time you ask about it.
-3. Write `VISION.md` with the date in its last line.
+3. Write `VISION.md` with the date in its last line. It is a built-in protected path, so the guard blocks this first write too: write `VISION.md` into `.firstmate/guard/unlock.txt` (Write tool) first, then write the file, then delete `unlock.txt`.
 4. Add `VISION.md` to `## Protected files` in `.firstmate/crew.md` (the guard then blocks edits).
 5. Take the vault snapshot (`references/protect.md`) so later changes are detectable.
 
@@ -17,5 +17,5 @@ Read at the first voyage in a project (intake), and when the captain says "chang
 - To change it, the captain must say "change the vision"; then use the unlock + vault flow in `references/protect.md`.
 
 ## Known holes
-- `.firstmate/crew.md` is not itself protected: an agent could delete the `VISION.md` line there. Proposed follow-up (captain's call): add `VISION.md` to the guard's built-in list (`FmBuiltIn` in `guard/common.ps1`).
+- `VISION.md` is a built-in protected path (`FmBuiltIn` in `guard/common.ps1`), so removing its line from `.firstmate/crew.md` does not unprotect it.
 - A guard running from the main project does not see edits inside a crewmate's worktree. Before merging any branch, check `git diff main..<branch> -- VISION.md` is empty; if not, do not merge, tell the captain.
