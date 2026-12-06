@@ -1,0 +1,32 @@
+Read when you refresh HANDOFF.md, after a compaction or restart, or when a context hint appears.
+
+# Handoff: surviving compaction and new sessions
+
+`.firstmate/HANDOFF.md` (template: `templates/HANDOFF.md`, max 120 lines) is the first mate's memory on disk. Compaction can hit mid-task and usage limits can end a session, so the file must always be current.
+
+## When to update
+At every milestone: dispatch, verify, retire, escalation, captain decision. Edit only the sections that changed (do not rewrite the whole file each time; output tokens are the first mate's biggest cost). Also refresh it when a hook line says `Context 3x%: refresh .firstmate/HANDOFF.md now`.
+
+## What it holds
+Goal, decisions, crew roster (state, tab, branch, model), the watch cron job id, open escalations, next 3 steps, paths to briefs/reviews/reports. Details live in those files, not here.
+
+## Compaction and crewmates
+Crewmates run in their own Herdr sessions, so compacting the first mate does not stop them. After a compaction, or in a new session (usage limit hit, restart), "ahoy" means:
+1. Read `.firstmate/HANDOFF.md`, then `backlog.md` (not the whole of every brief).
+2. Re-check the crew: `herdr agent list`; compare with the Crew table; fix the table.
+3. If any crewmate is running, the watch cron is gone: CronCreate it again (SKILL.md, The watch) and record the new id.
+4. Give the captain a status report and wait.
+
+## The 35% trigger
+Source: Claude Code docs. Checked 2026-12-06 (some parts read as summaries; see the p2-handoff report for what is UNVERIFIED).
+- `autoCompactWindow` (settings.json, also `modelSettings.<model>.autoCompactWindow`): a token count >= 100000 or "auto". Valid in any settings file. It is tokens, not a percentage. https://code.claude.com/docs/en/settings-reference#modelsettings and https://code.claude.com/docs/en/model-config#set-the-auto-compact-window
+- `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` (env var, 1-100): percent of the auto-compact window at which compaction triggers. https://code.claude.com/docs/en/env-vars#variables
+- `scripts/install-handoff.ps1 -Project <dir>` writes `autoCompactWindow` = 35% of the context window (from `crew.md`, default 1000000, floor 100000) into the project's `.claude/settings.json`. That is the automatic part. If the docs or the Claude Code version ignore it, 35% is advice only.
+- Hooks (`scripts/qm-context.ps1`) only warn. A hook cannot run /compact. At >=30% it injects a refresh line, at >=35% a "compact now" line, once per crossing (state in `.firstmate/.ctx-state`).
+- SessionStart hint (startup|resume|clear|compact): "read VISION.md if present, then .firstmate/HANDOFF.md". It does not inject file contents.
+
+## Context window size
+`qm-context.ps1` divides by the window: `crew.md` line `Context window: <tokens>`, else the `-Window` parameter, else 1,000,000. Set the line when the model's window is not 1M, or the warnings fire at the wrong usage.
+
+## Install
+`powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/install-handoff.ps1 -Project <dir>` (idempotent, writes a `.bak` of the settings file first, refuses `~` and `~/.claude`, never touches `~/.claude/settings.json`).

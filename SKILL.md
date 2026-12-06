@@ -90,13 +90,16 @@ When the last crewmate retires, CronDelete the job (or stop the loop). Don't kee
 ## State (survives restarts)
 ```
 .firstmate/   crew.md  backlog.md  briefs/<slug>.md  reviews/<slug>.md (+ -overseer)  reports/<slug>.md
-              archive/<slug>/  vault/ (dated backups + checksums.txt)  guard/ (protect.ps1, unlock.txt)
+              HANDOFF.md  archive/<slug>/  vault/ (dated backups + checksums.txt)  guard/ (protect.ps1, unlock.txt)
 ```
 Backlog line: `- [status] <task> — <crewmate/tier/branch/report> — <note>`. Status: `queued | in-review | running |
 blocked-on-captain | done | done (retired) | failed`. Update it on review, dispatch, completion and retirement.
 
+## Handoff (survives compaction and restarts)
+Keep `.firstmate/HANDOFF.md` (<=120 lines, `templates/HANDOFF.md`) current: at every milestone (dispatch, verify, retire, escalation, captain decision) edit the sections that changed. Crewmates run in their own sessions, so compaction does not stop them. Details, the 35% trigger and the hooks: `references/handoff.md`.
+
 ## Captain shortcuts
-- **ahoy**: start or resume. Read the backlog, give a status report, wait for orders.
+- **ahoy**: start or resume. Read `.firstmate/HANDOFF.md`, then the backlog; re-check the crew with `herdr agent list`; recreate the watch cron if crew is running; give a status report, wait for orders.
 - **bearings**: status report only.
 - **afk**: keep working (the gate still applies), answer blocks yourself where reasonable, queue real decisions, one consolidated report on return.
 - **stow**: finish or retire the crew (`references/retire.md`), CronDelete the watch, update the backlog, final report.

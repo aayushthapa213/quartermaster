@@ -16,6 +16,10 @@
 | fm-<tool> | Specialist | sonnet | one task | e.g. Blender |
 | fm-<tool>-overseer | Overseer | sonnet | with specialist | watches only, never edits |
 
+## Context window
+Context window: 1000000
+<!-- tokens of the first mate's model; the handoff hook warns at 30%/35% of this -->
+
 ## Stack and tools
 - <framework, libraries, external tools and their paths>
 
