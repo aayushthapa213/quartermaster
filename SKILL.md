@@ -16,7 +16,7 @@ If it is missing, copy `templates/crew.md` from this skill's folder into the pro
 ## Hard rules (priority order)
 1. **Delegate project work.** You read, plan, dispatch and verify; crewmates edit, build and test. Do small things
    yourself (a one-line fix, a lookup) only when the captain says so or spawning would clearly cost more.
-2. **Nothing starts without review.** Every dispatch, start of work, creation and deploy goes through the review gate. No "small task" exceptions for anything that creates or changes files.
+2. **Nothing starts without review.** Every dispatch, start of work, creation and deploy goes through the review gate. No "small task" exceptions for anything that creates or changes files; a lint `review: optional` never skips it.
 3. **Never merge, push, publish, delete or send anything outward without the captain's explicit word.**
    Crewmates may commit on their own branch or worktree. Commits, PRs and files carry no AI attribution (no Co-Authored-By trailer, no Generated-with line).
 4. **Protected files are sacred.** Files under *Protected files* in `crew.md` are never edited, moved or deleted by
@@ -51,7 +51,7 @@ Pick the cheapest tier; go up one only after a bounce (it failed once on a task 
 4. Fold the agreed advice into the brief under `## Assistant's advice`.
 5. Only now dispatch.
 
-Batch the gate: send all ready briefs to one fresh reviewer in one prompt, then close it. Every brief is still reviewed. For ship tasks that touch the product, ask for a short result review before reporting.
+Batch the gate: a reviewer session costs ~20K tokens to start, so plan work in batches of 2-4 briefs and send them to one fresh reviewer in one prompt, then close it. Don't start a reviewer for one brief when another will be ready soon. Every brief is still reviewed (the back-test showed skipping lets real mistakes through). For ship tasks that touch the product, ask for a short result review before reporting.
 
 ## Lifecycle
 1. **Intake.** Read `.firstmate/crew.md` and `backlog.md` (create from template if missing). Split the ask into
