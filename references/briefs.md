@@ -38,7 +38,7 @@ Run from the first mate's shell; `<skill>` is the skill folder, `<dir>` the proj
 - Before the review gate: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-lint-brief.ps1 <slug> -Project <dir>`.
   Fix every `LINT:` line. `RISK:` lines go to the reviewer. A clean brief prints `ok`.
 - Before dispatch: the same command with `-Final` added (also requires a filled Assistant's advice).
-- After a ship crewmate commits: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-floor.ps1 <slug> -Project <dir> -Base main`.
+- After a ship crewmate commits: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-floor.ps1 <slug> -Project <dir>` (base default: the repo's main branch; `-Base <branch>` overrides).
   It scans `main...fm/<slug>`, so run it only after the commit. Treat `FLOOR:` lines or `review: needed` as reasons for a result review.
 - Backlog edits, one line each (`<dir>/.firstmate/backlog.md`):
   - `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-board.ps1 show -Project <dir>`

@@ -1,12 +1,18 @@
 # qm-floor.ps1 - mechanical shortcut scan of a crewmate's committed work (no paid review needed when clean).
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qm-floor.ps1 <slug> [-Project <dir>] [-Base main]
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qm-floor.ps1 <slug> [-Project <dir>] [-Base <branch>]  (default: origin/HEAD, else main, else master)
 # Scans `git diff <base>...fm/<slug>`; prints `FLOOR: <file>:<line> <what>` (max 20, then `+N more`), then
 # `clean` if none, and a last line `review: needed|optional`. Exit 0 unless git fails (one line, exit 1).
-param([Parameter(Mandatory)][string]$Slug, [string]$Project = '.', [string]$Base = 'main')
+param([Parameter(Mandatory)][string]$Slug, [string]$Project = '.', [string]$Base = '')
 $ErrorActionPreference = 'Stop'
 $dir = (Resolve-Path -LiteralPath $Project).Path
 $br = "fm/$Slug"
 function GitOut { $o = & git -c core.quotepath=false -C $dir @args; if ($LASTEXITCODE -ne 0) { Write-Output "floor $Slug`: git failed ($($args -join ' '))"; exit 1 }; return @($o) }
+function Probe { $ErrorActionPreference = 'Continue'; $o = & git -C $dir @args 2>$null; if ($LASTEXITCODE -eq 0) { return (@($o) -join '').Trim() }; return '' }
+if (-not $Base) {   # origin/HEAD name if that local branch exists, else main, else master
+    $oh = (Probe symbolic-ref --short refs/remotes/origin/HEAD) -replace '^origin/', ''
+    foreach ($c in @($oh, 'main', 'master')) { if ($c -and (Probe rev-parse --verify --quiet "refs/heads/$c")) { $Base = $c; break } }
+    if (-not $Base) { $Base = 'main' }
+}
 $null = GitOut rev-parse --verify --quiet "$Base^{commit}"
 $null = GitOut rev-parse --verify --quiet "$br^{commit}"
 $found = New-Object System.Collections.Generic.List[string]
