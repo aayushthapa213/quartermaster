@@ -11,6 +11,7 @@ Each crewmate is a real `claude` session in its own Herdr tab.
 `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-dispatch.ps1 <slug> -Tier <haiku|sonnet|opus> -Project <dir> [-Plain]`
 does the worktree or tab, start, trust prompt, brief pointer prompt and poll in one call. It also runs `qm-board set <slug> running`, so do not update the board again.
 It refuses until the brief has a review (`VERDICT: go` or `VERDICT: change`) and a non-empty Assistant's advice. `-DryRun` prints the steps and starts nothing.
+Dispatch ends by refreshing HANDOFF.md (last output line `handoff refreshed: ...`) when the project has one.
 Reviewer: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-dispatch.ps1 assistant -Reviewer -PromptFile <file> -Project <dir>` (Tier defaults to opus; no gate, no board).
 If `herdr agent start` fails on the folder-trust dialog, `herdr agent send-keys fm-<slug> down enter` picks "Yes, I trust this folder".
 

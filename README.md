@@ -26,6 +26,9 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 | `scripts/qm-lint-brief.ps1` | Structural and risk check of a brief before review (`-Final` before dispatch). |
 | `scripts/qm-dispatch.ps1` | Review-gated start of one crewmate (worktree or tab, agent, prompt, board) in one call. |
 | `scripts/qm-floor.ps1` | Mechanical shortcut scan of a crewmate's committed work; says whether a review is needed. |
+| `scripts/qm-land.ps1` | Landing in one or two calls: `check <slug>` (temp merge, tests, floor, VISION.md) and `merge <slug> [-Push] [-DeleteBranch]` (retire, merge, HANDOFF refresh; pushes only with `-Push`). |
+| `scripts/qm-brief.ps1` | `new <slug> [-Coding] [-Minutes n]` writes a brief skeleton with the standard rules and absolute paths. |
+| `scripts/qm-review.ps1` | `start`, `fold`, `close`: review gate in three calls. |
 | `scripts/qm-context.ps1` | Hook: warns at 30% and 35% context, and hints at session start to read HANDOFF.md. |
 | `scripts/install-handoff.ps1` | Adds the handoff hooks and the 35% compact window to one project's `.claude/settings.json`. |
 | `guard/` | The protection guard (`protect.ps1` hook, `vault.ps1` backups, `install.ps1`, `common.ps1`). |
@@ -34,7 +37,7 @@ One liaison, a crew behind it: a Claude Code skill for Windows where the captain
 | `references/vision.md` | How VISION.md is drafted, confirmed, protected and changed. |
 | `templates/HANDOFF.md` | Per-project handoff file (goal, decisions, crew, watch, escalations, next steps, paths). |
 | `scripts/qm-handoff.ps1` | `refresh` rewrites the mechanical parts of HANDOFF.md (stamp, Crew, Watch id, State of main); `decision "<text>"` adds a dated decision (refuses past 120 lines). |
-| `tests/` | Scratch-dir tests for the context hook, the installer, and the board, lint, dispatch, floor, handoff, watch and doctor scripts. |
+| `tests/` | Scratch-dir tests for the context hook, the installer, and the board, lint, dispatch, floor, land, brief, review, handoff, watch and doctor scripts. |
 | `tests/run-all.ps1` | Runs every `tests/test-*.ps1` and prints one line per suite, then `ALL PASS` or `FAILED: <names>`. |
 | `backups/` | Dated copies of earlier `SKILL.md` versions. |
 

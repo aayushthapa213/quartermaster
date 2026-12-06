@@ -144,3 +144,14 @@ if (-not $working) { $tail += ' | WARN: not working after 20s, check the pane' }
 Write-Output $tail
 Write-Output $board
 Write-Output "limit: $limit min; wait: herdr agent wait $name --until done --timeout $([long]$limit * 60000)"
+# 8. handoff refresh (last line, so a prefix parse of the lines above still works)
+if (Test-Path -LiteralPath (Join-Path $fm 'HANDOFF.md') -PathType Leaf) {
+    $hl = 'handoff: not refreshed'
+    $hs = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'qm-handoff.ps1'
+    try {
+        $ErrorActionPreference = 'Continue'
+        $ho = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $hs refresh -Project $dir 2>$null | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+        if ($LASTEXITCODE -eq 0 -and $ho.Count) { $hl = $ho[-1] }
+    } catch { }
+    Write-Output $hl
+}
