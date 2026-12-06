@@ -36,15 +36,18 @@ if ($body.ContainsKey('Rules')) {
 
 # risk scan text = every section EXCEPT Captain's intent, Context, Assistant's advice and Rules (they quote, explain and forbid),
 # so a section with a non-standard heading ("## Steps") is still scanned. Lines before the first "## " (title, or a brief with no headings) are scanned.
-# Negation: a clause (split at ';' or '. ') holding a negation word is dropped; other clauses of the same line are kept.
-# Known gap: "Edit X, do not touch Y" (comma) is one clause and is skipped whole. RISK ignores Context: keep actions in Spec.
+# Negation: a clause (split at ';' or '. ') holding a negation word (also "is/are/stays protected") is dropped; other clauses of the same line are kept.
+# A line whose text starts with "Out of scope" (after - or * and spaces, any case) is skipped whole.
+# Known gaps: "Edit X, do not touch Y" (comma) is one clause and is skipped whole. "Edit SKILL.md even though it is protected" is one clause, so no RISK.
+# "Out of scope: X. Delete the cache." hides the delete. RISK ignores Context: keep actions in Spec.
 $skipSec = "^##\s+(captain.s intent|context|assistant.s advice|rules)\b"
-$negRx = "out of scope|never|do not|don't|not touch|read only|read-only|nothing else"
+$negRx = "out of scope|never|do not|don't|not touch|read only|read-only|nothing else|is protected|are protected|stays protected"
 $scan = New-Object Collections.ArrayList
 $skipCur = $false
 for ($i = 0; $i -lt $lines.Count; $i++) {
     if ($lines[$i] -match '^##\s+(?!#)') { $skipCur = ($lines[$i] -imatch $skipSec) }
     if ($skipCur) { continue }
+    if ($lines[$i] -imatch '^[\s*-]*out of scope\b') { continue }
     $kept = (@([regex]::Split(($lines[$i] -replace 'Vision:\s*VISION\.md', ' '), ';|\.\s') | Where-Object { $_ -inotmatch $negRx }) -join ' ; ')
     if ($kept.Trim() -eq '') { continue }
     [void]$scan.Add(@(($i + 1), $kept, ($kept -replace '`[^`]*`', ' ')))

@@ -83,6 +83,16 @@ $r = Run @('noadv', '-Final'); Check '-Final with empty advice -> LINT' ($r -mat
 $r = Run @('noadv'); Check 'without -Final empty advice ok' ($r -match '^ok' -and $lastExit -eq 0)
 $r = Run @('nonexistent'); Check 'missing brief -> LINT, exit 1' ($r -match '^LINT: brief not found' -and $lastExit -eq 1)
 Check 'output never names the skill' ((Run @('del')) + (Run @('nospec')) -notmatch '(?i)quartermaster')
+Brief 'oosline' 'Out of scope: every other file. SKILL.md is protected.' $dod3 'x' $okRules 'c'
+$r = Run @('oosline'); Check 'exact "Out of scope ... SKILL.md is protected." line in Spec -> no RISK' ($r -eq "ok`nreview: optional")
+Brief 'oosdash' '- out of scope: README.md. Also guard/*.ps1.' $dod3 'x' $okRules 'c'
+$r = Run @('oosdash'); Check 'dash "out of scope" line skipped whole -> no RISK' ($r -eq "ok`nreview: optional")
+Brief 'protclause' 'SKILL.md is protected; edit README.md' $dod3 'x' $okRules 'c'
+$r = Run @('protclause'); Check '"is protected" clause is negation -> no RISK for SKILL.md' ($r -notmatch 'RISK: protected path SKILL.md')
+Brief 'protparen' 'Edit SKILL.md (protected, captain approved)' $dod3 'x' $okRules 'c'
+$r = Run @('protparen'); Check 'Edit SKILL.md (protected, captain approved) -> RISK' ($r -match 'RISK: protected path SKILL.md' -and $r -match 'review: needed$')
+Brief 'evenprot' 'Edit SKILL.md even though it is protected.' $dod3 'x' $okRules 'c'
+$r = Run @('evenprot'); Check 'KNOWN GAP: "Edit SKILL.md even though it is protected" is one clause -> no RISK' ($r -eq "ok`nreview: optional")
 Remove-Item -Recurse -Force $root
 Write-Host "$($n - $fail)/$n passed"
 if ($fail) { exit 1 }
