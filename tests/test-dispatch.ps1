@@ -146,6 +146,23 @@ $r = Run @('s', '-Extend', '0', '-Project', $lp); Check 'extend: refuses 0' ($rc
 Reset; $null = Run @('s', '-Tier', 'sonnet', '-Project', $lp); $L = Lim $lp; Check 'merge: dispatch keeps other entries' ($L.'fm-a' -and $L.'fm-s' -and $L.'fm-s'.limit_min -eq 45) ''
 Reset; $r = Run @('ignored', '-Reviewer', '-PromptFile', $pf, '-Project', $q); Check 'limit: reviewer 20' ((Lim $q).'fm-assistant'.limit_min -eq 20 -and $r -match 'limit: 20 min') $r
 
+
+# --- handoff refresh line (last line, only when HANDOFF.md exists; dry-run and refusals never refresh)
+$env:PATH = "$fake;$env:PATH"   # qm-handoff calls bare herdr
+$hp = NewProj 's' 'go on' 'go' $true
+W "$hp\.firstmate\HANDOFF.md" "# Handoff (updated 2000-01-01)`n`n## Crew`n| a | b |`n|---|---|`n| x | y |`n`n## State of main`nold (x)`n"
+Reset; $r = Run @('s', '-Tier', 'sonnet', '-Project', $hp); $ls = @($r -split "`n")
+Check 'handoff: refresh line appended last, first four lines unchanged' ($rc -eq 0 -and $ls.Count -eq 5 -and $ls[0] -like 'dispatched fm-s (sonnet)*' -and $ls[3] -like 'limit: 45 min*' -and $ls[4] -match '^handoff') $r
+Check 'handoff: HANDOFF.md stamp rewritten' ([IO.File]::ReadAllText("$hp\.firstmate\HANDOFF.md") -notmatch '2000-01-01') ''
+$hp = NewProj 's' 'go on' 'go' $true; W "$hp\.firstmate\HANDOFF.md" "# Handoff (updated 2000-01-01)`n"
+Reset; $r = Run @('s', '-Tier', 'sonnet', '-Project', $hp); $ls = @($r -split "`n")
+Check 'handoff: unrefreshable file gives `handoff: not refreshed`, still dispatched' ($rc -eq 0 -and $ls[-1] -like 'handoff*' -and $ls[0] -like 'dispatched*') $r
+$hp = NewProj 's' 'go on' 'go' $true; W "$hp\.firstmate\HANDOFF.md" "# Handoff (updated 2000-01-01)`n"
+Reset; $r = Run @('s', '-Tier', 'sonnet', '-DryRun', '-Project', $hp); Check 'handoff: dry-run does not refresh' ($r -notmatch 'handoff' -and [IO.File]::ReadAllText("$hp\.firstmate\HANDOFF.md") -match '2000-01-01') $r
+$hp = NewProj 's' 'go on' 'stop' $true; W "$hp\.firstmate\HANDOFF.md" "# Handoff (updated 2000-01-01)`n"
+$r = Run @('s', '-Tier', 'sonnet', '-Project', $hp); Check 'handoff: refusal does not refresh' ($rc -eq 1 -and $r -notmatch 'handoff' -and [IO.File]::ReadAllText("$hp\.firstmate\HANDOFF.md") -match '2000-01-01') $r
+$hp = NewProj $null '' $null $true; W "$hp\.firstmate\HANDOFF.md" "# Handoff (updated 2000-01-01)`n"
+Reset; $r = Run @('ignored', '-Reviewer', '-PromptFile', $pf, '-Project', $hp); Check 'handoff: reviewer mode refreshes too' ($rc -eq 0 -and @($r -split "`n")[-1] -like 'handoff*') $r
 Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 Write-Host "$($n - $fail)/$n passed"
 if ($fail) { exit 1 }

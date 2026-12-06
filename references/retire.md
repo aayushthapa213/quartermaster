@@ -28,6 +28,14 @@ Commit or merge its work (with the captain's OK) before retiring if it is not ye
 A failed or blocked crewmate is retired only after the captain has seen the failure.
 When the last crewmate retires, CronDelete the watch (or stop the `/loop`).
 
+## Landing
+`qm-land check <slug>` first: it merges `fm/<slug>` into a temp worktree of the base, runs the tests there, runs `qm-floor`
+and checks `VISION.md` is untouched, then prints one `PASS ...` or `FAIL ...` line. After verifying the report, run
+`qm-land merge <slug> [-Push -DeleteBranch]` (`powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-land.ps1 ...`).
+It dry-runs `qm-retire` for every refusal, merges (fast-forward, else a merge commit; a conflict aborts and retires nothing),
+then retires, refreshes HANDOFF.md and prints `landed <slug> -> <base> <sha>`. Pass `-Push` only after the captain's word
+or a standing authorization recorded in `crew.md`; it never forces and `-DeleteBranch` uses `git branch -d`.
+
 ## Stow (wrap up)
 Finish or retire the running crewmates (saving their data), CronDelete the watch, update the backlog, give a final report.
 The reviewer is already closed after each batch; close any still open.
