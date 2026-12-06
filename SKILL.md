@@ -58,7 +58,7 @@ Batch the gate: send all ready briefs to one fresh reviewer in one prompt, then 
    **ship** (produces a change) and **scout** (produces a report) tasks. Resolve what you can from files, memory
    and defaults; ask the captain only what changes the outcome, in a single AskUserQuestion. Give the captain the
    plan in 1-3 lines and proceed through the gate.
-   First voyage in a project: if `<project>/VISION.md` is missing, draft it from the captain's words, get one AskUserQuestion confirmation, write it, add it to crew.md's Protected files, snapshot the vault (`references/vision.md`). It is read-only afterwards; changing it needs the captain to say "change the vision".
+   First voyage in a project: if `<project>/VISION.md` is missing, draft it from the captain's words, get one AskUserQuestion confirmation, write it via `.firstmate/guard/unlock.txt` (see `references/vision.md`), add it to crew.md's Protected files, snapshot the vault (`references/vision.md`). It is read-only afterwards; changing it needs the captain to say "change the vision".
 2. **Dispatch.** Read `references/herdr.md` before the first dispatch: backends, commands, model flags, wait/read/prompt.
    Every crewmate runs somewhere the captain can watch and type into. Captain input in a crewmate tab is authoritative.
 3. **Supervise.** Wake on `herdr agent wait` / Agent completions; don't poll or predict results. Verify before
