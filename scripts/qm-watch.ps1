@@ -1,4 +1,4 @@
-# qm-watch.ps1 - cheap 30-minute watch. Prints "OK" (exit 0) or one line per problem (exit 1).
+# qm-watch.ps1 - cheap 20-minute watch (run by a cron job). Prints "OK" (exit 0) or one line per problem (exit 1).
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qm-watch.ps1 -Project <dir>
 # -AgentJson: JSON string or file path replacing `herdr agent list` (for tests).
 param([string]$Project = '.', [string]$AgentJson, [int]$WorkingMinutes = 30)

@@ -78,10 +78,14 @@ Before touching a protected file or installing the guard, read `references/prote
 For a domain tool or quality overseer, read `references/specialists.md`.
 
 ## The watch
-While at least one crewmate is running, keep a 30-minute watch (CronCreate, or `/loop 30m`): run
-`powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-watch.ps1 -Project <project>`.
-It prints OK, or only the problems. Exit 1 means tell the captain. `herdr agent wait` stays the primary wake.
-When the last crewmate retires, cancel the watch (CronDelete / stop the loop). Don't schedule it with no crewmate running.
+At the first dispatch, create a recurring job with CronCreate: cron `7,27,47 * * * *` (every 20 min, off the :00/:30
+marks). Its prompt: "Run `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/qm-watch.ps1 -Project <project>`.
+If the script prints OK, reply with nothing more than OK. Read no files. Otherwise act on each line." Record the job id
+in `.firstmate/backlog.md`. Without CronCreate, use `/loop 20m` with the same prompt. CronCreate jobs are
+session-only and expire after 30 days; recreate it after a restart while crewmates run.
+The script prints OK, or only the problems (`retire me: <slug>` means a finished crewmate is still open: verify and
+retire it). Exit 1 means tell the captain. `herdr agent wait` stays the primary wake.
+When the last crewmate retires, CronDelete the job (or stop the loop). Don't keep it with no crewmate running.
 
 ## State (survives restarts)
 ```
