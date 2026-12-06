@@ -52,6 +52,40 @@ Check 'locked transcript' (Run $p (Inp $p 'UserPromptSubmit') @()) ''
 $fs.Close()
 $q = Join-Path $root 'nofm'; New-Item -ItemType Directory $q | Out-Null
 Check 'no .firstmate dir' (Run $q (@{ transcript_path = (Join-Path $p 't.jsonl'); cwd = $q } | ConvertTo-Json -Compress) @()) ''
+# 30% crossing starts qm-handoff refresh detached (fake via -HandoffScript); output contract unchanged
+function Fake($body) { $f = Join-Path $root ([guid]::NewGuid().ToString('N').Substring(0,6) + '.ps1'); Set-Content $f $body -Encoding ASCII; return $f }
+function WaitFor($f, $sec) { for ($k = 0; $k -lt ($sec * 4); $k++) { if (Test-Path -LiteralPath $f) { return $true }; Start-Sleep -Milliseconds 250 }; return $false }
+$want30 = '{"hookSpecificOutput":{"hookEventName":"PostToolBatch","additionalContext":"Context 32%: refresh .firstmate/HANDOFF.md now. Mechanical sections refreshing; update Decisions / Next steps by hand."}}'
+$p = NewProj 320000 1000000; Set-Content (Join-Path $p '.firstmate\HANDOFF.md') '# x' -Encoding ASCII
+$mk = Join-Path $root 'ran1.txt'
+$fk = Fake ('param($Action,$Project) Write-Output "noise on stdout"; Set-Content -LiteralPath "' + $mk + '" -Value "$Action|$Project" -Encoding ASCII')
+Check '30%: hint says mechanical sections refreshing; child noise not in hook stdout' (Run $p (Inp $p 'PostToolBatch') @('-HandoffScript', $fk)) $want30
+$ok = WaitFor $mk 15
+$got = ''; if ($ok) { $got = (Get-Content -LiteralPath $mk -TotalCount 1) }
+Check '30%: qm-handoff refresh -Project <dir> was started' $got "refresh|$p"
+Remove-Item -LiteralPath $mk -ErrorAction SilentlyContinue
+$null = Run $p (Inp $p 'PostToolBatch') @('-HandoffScript', $fk)
+Start-Sleep -Seconds 2
+Check '30% again (no new crossing): no second refresh' (Test-Path -LiteralPath $mk) $false
+# failing child: hook still prints and exits 0
+$p = NewProj 320000 1000000; Set-Content (Join-Path $p '.firstmate\HANDOFF.md') '# x' -Encoding ASCII
+$bad = Fake 'Write-Output "boom"; throw "refresh failed"'
+Check 'refresh fails: hook still prints one line, exit 0' (Run $p (Inp $p 'PostToolBatch') @('-HandoffScript', $bad)) $want30
+$p = NewProj 320000 1000000; Set-Content (Join-Path $p '.firstmate\HANDOFF.md') '# x' -Encoding ASCII
+Check 'refresh script missing: hook still prints, exit 0' (Run $p (Inp $p 'PostToolBatch') @('-HandoffScript', (Join-Path $root 'nope.ps1'))) $want30
+# slow child must not delay the hook (timeout is 5 s)
+$p = NewProj 320000 1000000; Set-Content (Join-Path $p '.firstmate\HANDOFF.md') '# x' -Encoding ASCII
+$slow = Fake 'Start-Sleep -Seconds 20'
+$sw = [Diagnostics.Stopwatch]::StartNew(); $r = Run $p (Inp $p 'PostToolBatch') @('-HandoffScript', $slow); $sw.Stop()
+Check "slow refresh child: hook returns fast ($([int]$sw.Elapsed.TotalSeconds)s < 4s) with the line" ($r -eq $want30 -and $sw.Elapsed.TotalSeconds -lt 4) $true
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*$($slow.Replace('\','\\'))*" -or $_.CommandLine -like "*$slow*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+# no HANDOFF.md -> no refresh, old line; 35% -> no refresh
+$p = NewProj 320000 1000000; $mk2 = Join-Path $root 'ran2.txt'
+$fk2 = Fake ('Set-Content -LiteralPath "' + $mk2 + '" -Value x -Encoding ASCII')
+Check 'no HANDOFF.md: plain 30% line, no refresh' (Run $p (Inp $p 'PostToolBatch') @('-HandoffScript', $fk2)) '{"hookSpecificOutput":{"hookEventName":"PostToolBatch","additionalContext":"Context 32%: refresh .firstmate/HANDOFF.md now"}}'
+$p = NewProj 400000 1000000; Set-Content (Join-Path $p '.firstmate\HANDOFF.md') '# x' -Encoding ASCII
+$null = Run $p (Inp $p 'PostToolBatch') @('-HandoffScript', $fk2); Start-Sleep -Seconds 2
+Check '35%: no refresh started' (Test-Path -LiteralPath $mk2) $false
 # SessionStart
 $p = NewProj 1 0
 Check 'session: no HANDOFF -> nothing' (Run $p (@{ cwd = $p; hook_event_name = 'SessionStart' } | ConvertTo-Json -Compress) @('-Session')) ''
