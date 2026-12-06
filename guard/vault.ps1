@@ -108,9 +108,9 @@ switch ($Action) {
         $prev = $last[$rel.ToLower()]
         $exists = Test-Path -LiteralPath $src -PathType Leaf
         if (-not $prev) {
-            if ($exists) { Write-Output "NEW        $rel  (never vaulted: run snapshot)" }
-            else { Write-Output "MISSING    $rel  (listed in crew.md, never existed in the vault)" }
-            $problems++; continue
+            if ($exists) { Write-Output "NEW        $rel  (never vaulted: run snapshot)"; $problems++ }
+            else { Write-Output "absent     $rel  (listed in crew.md but doesn't exist yet; fine)" }
+            continue
         }
         if ($exists -and (Get-Hash $src) -eq $prev.Hash) { continue }
         $state = if ($exists) { 'CHANGED' } else { 'MISSING' }

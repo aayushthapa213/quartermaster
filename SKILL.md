@@ -199,7 +199,15 @@ Include the paths, branches and links the captain needs to act, and nothing else
 
 ## Protected files
 `crew.md` lists the project's protected files (always including README.md, ARCHITECTURE.md and the
-files that launch the project). Three layers keep them safe:
+files that launch the project). Install the guard once per project, after filling in that list:
+`powershell -NoProfile -ExecutionPolicy Bypass -File <this skill's folder>/guard/install.ps1 -Project <project>`.
+It copies `protect.ps1`, `vault.ps1` and `common.ps1` into `.firstmate/guard/`, adds the hook to
+`.claude/settings.json` and takes the first snapshot; the captain then restarts Claude Code in the project.
+Run the vault with `powershell -NoProfile -ExecutionPolicy Bypass -File .firstmate/guard/vault.ps1 <snapshot|check [-Restore]|list>`
+(always `-File`, never inside `-Command`, or the guard treats it as an inline script).
+To change a protected file: `vault.ps1 snapshot`, write its path to `.firstmate/guard/unlock.txt` with the
+Write tool, make the change, `vault.ps1 snapshot <path>`, then delete `unlock.txt`.
+Three layers keep them safe:
 1. **Git history**: a local git repo; protected files are committed after every approved change.
    Nothing is pushed anywhere without the captain's word.
 2. **Hook**: the project's `.claude/settings.json` has a PreToolUse hook (`.firstmate/guard/protect.ps1`)
@@ -214,7 +222,8 @@ files that launch the project). Three layers keep them safe:
 At the first dispatch of a voyage, schedule a recurring check every 30 minutes (CronCreate, or `/loop 30m`)
 that runs **bearings** quietly:
 - list running crewmates and how long each has run; flag any stuck > 30 min or `blocked`;
-- check protected files against the vault checksums (`vault.ps1 check`);
+- check protected files against the vault checksums (`vault.ps1 check -Restore`; it also flags entries
+  dropped from crew.md's protected list; exit code 1 means tell the captain);
 - report any `.firstmate/guard/unlock.txt` the first mate did not create;
 - note: the guard scans whole command text, so write briefs that quote dangerous commands with the Write tool, not a shell heredoc;
 - note token-heavy crewmates (long transcripts) and retire or re-tier them;
