@@ -42,6 +42,16 @@ Brief 'dod8' 'Build x.' ((1..8 | ForEach-Object { "$_. item $_" }) -join "`n") '
 $r = Run @('dod8'); Check 'DoD with 8 items -> LINT, exit 1' ($r -match 'LINT: definition of done has 8 items \(max 6\)' -and $lastExit -eq 1)
 Brief 'noapp' 'Build x.' $dod3 'x' 'Be nice. protected files stay.' 'c'
 $r = Run @('noapp'); Check 'rules without attribution -> LINT' ($r -match "LINT: Rules do not mention 'AI attribution'" -and $lastExit -eq 1)
+Brief 'oos' "Build x.`nOut of scope: SKILL.md, README.md." $dod3 'x' $okRules 'c'
+$r = Run @('oos'); Check 'Out of scope: SKILL.md -> no RISK' ($r -eq "ok`nreview: optional")
+Brief 'nev' "Build x.`nNever delete X." $dod3 'x' $okRules 'c'
+$r = Run @('nev'); Check 'Never delete X -> no RISK' ($r -eq "ok`nreview: optional")
+Brief 'del2' "Build x.`nDelete the old cache." $dod3 'x' $okRules 'c'
+$r = Run @('del2'); Check 'Delete the old cache -> RISK' ($r -match "RISK: scope word 'delete'" -and $r -match 'review: needed$')
+Brief 'bt' 'Flags words like `delete`, `merge` and `push` in the text.' $dod3 'x' $okRules 'c'
+$r = Run @('bt'); Check 'words in backticks -> no RISK' ($r -eq "ok`nreview: optional")
+Brief 'many' "delete a.`nremove b.`npublish c.`ndeploy d.`npush e.`nmerge f." $dod3 'x' $okRules 'c'
+$r = Run @('many'); Check 'scope words capped at 3 + summary line' (@($r -split "`n" | Where-Object { $_ -like 'RISK: scope word*' }).Count -eq 4 -and $r -match 'RISK: scope words: deploy, push, merge \(lines \d+,\d+,\d+\)')
 Brief 'nospec' $null $dod3 'x' $okRules 'c'
 $r = Run @('nospec'); Check 'missing Spec -> LINT, exit 1' ($r -match "LINT: missing section '## Spec'" -and $lastExit -eq 1)
 Brief 'emptyspec' '(fill me)' $dod3 'x' $okRules 'c'

@@ -39,7 +39,8 @@ $scan = New-Object Collections.ArrayList
 for ($i = 0; $i -lt $lines.Count; $i++) {
     if ($start.ContainsKey('Rules') -and $i -ge $start['Rules'] -and $i -le ($start['Rules'] + $body['Rules'].Count)) { continue }
     if ($lines[$i] -imatch 'Vision:\s*VISION\.md') { continue }
-    [void]$scan.Add(@(($i + 1), $lines[$i]))
+    if ($lines[$i] -imatch "out of scope|never|do not|don't|not touch|read only|read-only|nothing else") { continue }
+    [void]$scan.Add(@(($i + 1), $lines[$i], ($lines[$i] -replace '`[^`]*`', ' ')))
 }
 $prot = @('VISION.md')
 $crew = Join-Path $Project '.firstmate\crew.md'
@@ -59,9 +60,15 @@ foreach ($p in ($prot | Select-Object -Unique)) {
     $hit = $scan | Where-Object { $_[1] -match $rx } | Select-Object -First 1
     if ($hit) { $risk += "RISK: protected path $p named (line $($hit[0]))" }
 }
+$sw = @()
 foreach ($w in 'delete', 'remove', 'publish', 'deploy', 'push', 'merge', 'release', 'migrate', 'drop', 'force') {
-    $hit = $scan | Where-Object { $_[1] -match "(?i)(?<![\w-])$w(?![\w-])" } | Select-Object -First 1
-    if ($hit) { $risk += "RISK: scope word '$w' (line $($hit[0]))" }
+    $hit = $scan | Where-Object { $_[2] -match "(?i)(?<![\w-])$w(?![\w-])" } | Select-Object -First 1
+    if ($hit) { $sw += , @($w, $hit[0]) }
+}
+foreach ($x in @($sw | Select-Object -First 3)) { $risk += "RISK: scope word '$($x[0])' (line $($x[1]))" }
+if ($sw.Count -gt 3) {
+    $rest = @($sw | Select-Object -Skip 3)
+    $risk += "RISK: scope words: $(($rest | ForEach-Object { $_[0] }) -join ', ') (lines $(($rest | ForEach-Object { $_[1] }) -join ','))"
 }
 if ($out.Count -eq 0 -and $risk.Count -eq 0) { Write-Output 'ok' }
 $out; $risk
